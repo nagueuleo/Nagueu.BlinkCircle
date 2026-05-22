@@ -62,7 +62,7 @@ All functions are model-independent—they work with any Power BI semantic model
 **Ankush Sharma**
 
 - LinkedIn: [lionel-perin-nagueu-djambong-7a4a1715a](https://www.linkedin.com/in/lionel-perin-nagueu-djambong-7a4a1715a/)
-- GitHub: [Ankush-Sharma06/Ankush.SemanticInfo](https://github.com/Ankush-Sharma06/Ankush.SemanticInfo)
+- GitHub: [nagueuleo/Nagueu.BlinkCircle](https://https://github.com/nagueuleo/Nagueu.BlinkCircle)
 
 ---
 
