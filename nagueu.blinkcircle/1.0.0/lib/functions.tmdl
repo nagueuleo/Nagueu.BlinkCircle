@@ -1,759 +1,258 @@
 /// ============================================================
 /// Smart.AlertIndicator — Bibliothèque TMDL universelle
-/// Version     : 2.0.0
-/// Compatibilité: Tout projet Power BI (Import / DirectQuery /
-///                Streaming / Composite)
-/// Description : Alertes visuelles intelligentes sous forme de
-///               cercles colorés et animés pour la surveillance
-///               des KPI. Aucune table fixe requise — fonctionne
-///               via paramètres dynamiques sur n'importe quel
-///               modèle existant.
-/// Usage       : Importez ce fichier dans votre projet via
-///               Tabular Editor ou pbip/tmdl sync.
-///               Appelez SmartAlert.Info.Explain() pour démarrer.
+/// Version      : 2.0.0
+/// Compatibilité: Power BI / Tabular Editor
+/// Description  : Bibliothèque universelle d’alertes KPI
 /// ============================================================
 
-table SmartAlert.Functions
-	lineageTag: 00000001-0000-0000-0000-000000000001
-
-	/// -------------------------------------------------------
-	/// BLOC 1 — MÉTA / DOCUMENTATION
-	/// -------------------------------------------------------
-
-	/// Retourne les informations auteur et projet de la bibliothèque.
-	function 'SmartAlert.Info.Author' = ```
-		() =>
-			DATATABLE(
-				"Name",        STRING,
-				"Description", STRING,
-				{
-					{ "Library",        "Smart.AlertIndicator"                                          },
-					{ "Version",        "2.0.0"                                                         },
-					{ "Compatibility",  "Power BI Import / DirectQuery / Streaming / Composite"         },
-					{ "Author",         "Votre Nom"                                                     },
-					{ "GitHub_Project", "https://github.com/yourorg/smart-alert-indicator"              },
-					{ "Description",    "Alertes visuelles KPI universelles — aucune table fixe requise"},
-					{ "Usage",          "Appelez SmartAlert.Info.Explain() pour voir toutes les fonctions disponibles" }
-				}
-			)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// Liste toutes les fonctions disponibles avec signature et description.
-function 'SmartAlert.Info.Explain' = ```
-		() =>
-			DATATABLE(
-				"Function",    STRING,
-				"Signature",   STRING,
-				"Description", STRING,
-				{
-					{
-						"SmartAlert.Info.Author",
-						"SmartAlert.Info.Author()",
-						"Retourne les métadonnées auteur/version de la bibliothèque."
-					},
-					{
-						"SmartAlert.Info.Explain",
-						"SmartAlert.Info.Explain()",
-						"Liste toutes les fonctions disponibles avec leur signature complète."
-					},
-					{
-						"SmartAlert.KPI.Status",
-						"SmartAlert.KPI.Status( kpi_value, threshold_critical, threshold_warning )",
-						"Calcule le niveau d'alerte : CRITICAL | WARNING | NORMAL | UNKNOWN. Fonctionne sur n'importe quelle valeur numérique du modèle."
-					},
-					{
-						"SmartAlert.KPI.Color",
-						"SmartAlert.KPI.Color( kpi_value, threshold_critical, threshold_warning, custom_color )",
-						"Retourne la couleur hexadécimale du cercle. Priorité : custom_color > couleur par niveau. Couleurs par défaut : CRITICAL=#FF0000 | WARNING=#FFA500 | NORMAL=#00C853 | INFO=#2196F3 | UNKNOWN=#9E9E9E."
-					},
-					{
-						"SmartAlert.KPI.Evaluate",
-						"SmartAlert.KPI.Evaluate( kpi_name, kpi_value, threshold_critical, threshold_warning, unit, category, custom_color )",
-						"Évalue un KPI unique et retourne une ligne enrichie avec statut, couleur, emoji, flag blink. Point d'entrée universel — adaptez les paramètres à vos colonnes."
-					},
-					{
-						"SmartAlert.Table.Scan",
-						"SmartAlert.Table.Scan( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_unit, col_category, col_custom_color )",
-						"Scanne n'importe quelle table du modèle et retourne tous ses KPI évalués avec statut et couleur. Paramétrez les noms de colonnes selon votre modèle."
-					},
-					{
-						"SmartAlert.Model.AlertScan",
-						"SmartAlert.Model.AlertScan()",
-						"Inspecte toutes les mesures du modèle via INFO.VIEW.MEASURES() et identifie celles liées à une logique d'alerte (noms contenant Status / Alert / KPI / Level / State / Flag)."
-					},
-					{
-						"SmartAlert.KPI.Summary",
-						"SmartAlert.KPI.Summary( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning )",
-						"Résumé agrégé par niveau d'alerte (Count + %) sur n'importe quelle table source."
-					},
-					{
-						"SmartAlert.KPI.Critical.Display",
-						"SmartAlert.KPI.Critical.Display( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_unit, col_category, col_custom_color )",
-						"Filtre et retourne uniquement les lignes CRITICAL de la table source."
-					},
-					{
-						"SmartAlert.KPI.Warning.Display",
-						"SmartAlert.KPI.Warning.Display( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_unit, col_category, col_custom_color )",
-						"Filtre et retourne uniquement les lignes WARNING de la table source."
-					},
-					{
-						"SmartAlert.Config.Default",
-						"SmartAlert.Config.Default()",
-						"Retourne la table de configuration par défaut de la bibliothèque (blink_speed, circle_size, animations…). Copiez-collez dans votre modèle si vous souhaitez surcharger les valeurs."
-					},
-					{
-						"SmartAlert.Config.Get",
-						"SmartAlert.Config.Get( config_table, config_key )",
-						"Lit une valeur de configuration depuis n'importe quelle table clé/valeur de votre modèle. Retourne NOT FOUND si la clé est absente."
-					},
-					{
-						"SmartAlert.KPI.History.Analyze",
-						"SmartAlert.KPI.History.Analyze( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_timestamp, col_unit, kpi_name_filter )",
-						"Analyse l'historique d'alertes sur n'importe quelle table temporelle. Retourne les occurrences de dépassement avec l'écart mesuré."
-					},
-					{
-						"SmartAlert.Model.MeasureAudit",
-						"SmartAlert.Model.MeasureAudit()",
-						"Audit complet des mesures du modèle : type, table, expression, dossier d'affichage. Utile pour cartographier les KPI existants avant intégration."
-					}
-				}
-			)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 2 — FONCTIONS SCALAIRES UNIVERSELLES
-	/// -------------------------------------------------------
-
-	/// Calcule le niveau d'alerte pour n'importe quelle valeur numérique.
-	/// Retourne : "CRITICAL" | "WARNING" | "NORMAL" | "UNKNOWN"
-	/// Compatible avec toute mesure ou colonne numérique du modèle.
-	/// Paramètres :
-	///   kpi_value          — valeur courante (mesure ou colonne)
-	///   threshold_critical — seuil critique (BLANK = ignoré)
-	///   threshold_warning  — seuil warning  (BLANK = ignoré)
-function 'SmartAlert.KPI.Status' = ```
-		(
-			kpi_value          : double,
-			threshold_critical : double,
-			threshold_warning  : double
-		) =>
-			SWITCH(
-				TRUE(),
-				ISBLANK(kpi_value),
-					"UNKNOWN",
-				NOT ISBLANK(threshold_critical) && kpi_value >= threshold_critical,
-					"CRITICAL",
-				NOT ISBLANK(threshold_warning)  && kpi_value >= threshold_warning,
-					"WARNING",
-				"NORMAL"
-			)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// Retourne la couleur hexadécimale correspondant au niveau d'alerte.
-	/// Priorité de résolution :
-	///   1. custom_color si non vide
-	///   2. Couleur par niveau : CRITICAL=#FF0000 | WARNING=#FFA500 |
-	///                           NORMAL=#00C853 | INFO=#2196F3 | UNKNOWN=#9E9E9E
-	/// Paramètres :
-	///   kpi_value          — valeur courante
-	///   threshold_critical — seuil critique
-	///   threshold_warning  — seuil warning
-	///   custom_color       — couleur personnalisée (#hex ou nom CSS), BLANK = ignoré
-function 'SmartAlert.KPI.Color' = ```
-		(
-			kpi_value          : double,
-			threshold_critical : double,
-			threshold_warning  : double,
-			custom_color       : string
-		) =>
-			VAR _status =
-				SmartAlert.KPI.Status(
-					kpi_value,
-					threshold_critical,
-					threshold_warning
-				)
-			VAR _level_color =
-				SWITCH(
-					_status,
-					"CRITICAL", "#FF0000",
-					"WARNING",  "#FFA500",
-					"NORMAL",   "#00C853",
-					"INFO",     "#2196F3",
-					            "#9E9E9E"
-				)
-			RETURN
-				IF(
-					NOT ISBLANK(custom_color) && LEN(TRIM(custom_color)) > 0,
-					TRIM(custom_color),
-					_level_color
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 3 — ÉVALUATION UNIVERSELLE (TABLE AGNOSTIQUE)
-	/// -------------------------------------------------------
-
-	/// Évalue un KPI unique et retourne une ligne enrichie.
-	/// Utilisez cette fonction comme brique de base pour vos
-	/// colonnes calculées ou tables calculées personnalisées.
-	/// Paramètres : tous scalaires, adaptez à vos colonnes.
-function 'SmartAlert.KPI.Evaluate' = ```
-		(
-			kpi_name           : string,
-			kpi_value          : double,
-			threshold_critical : double,
-			threshold_warning  : double,
-			unit               : string,
-			category           : string,
-			custom_color       : string
-		) =>
-			VAR _status =
-				SmartAlert.KPI.Status(
-					kpi_value,
-					threshold_critical,
-					threshold_warning
-				)
-			VAR _color =
-				SmartAlert.KPI.Color(
-					kpi_value,
-					threshold_critical,
-					threshold_warning,
-					custom_color
-				)
-			VAR _emoji =
-				SWITCH(
-					_status,
-					"CRITICAL", "🔴",
-					"WARNING",  "🟡",
-					"NORMAL",   "🟢",
-					"INFO",     "🔵",
-					            "⚪"
-				)
-			VAR _blink =
-				IF(_status = "CRITICAL", "✅ OUI", "❌ NON")
-
-			RETURN
-				ROW(
-					"Alert",              _emoji & "  " & _status,
-					"KPI Name",           kpi_name,
-					"Current Value",      kpi_value,
-					"Unit",               COALESCE(unit, ""),
-					"Color",              _color,
-					"Blink",              _blink,
-					"Threshold Critical", threshold_critical,
-					"Threshold Warning",  threshold_warning,
-					"Category",           COALESCE(category, "")
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// Scanne n'importe quelle table du modèle et retourne tous ses KPI évalués.
-	/// Aucune structure de table imposée — passez les noms de colonnes en paramètres.
-	/// Paramètres :
-	///   source_table            — table à analyser (ex: ALL(VotreTable))
-	///   col_kpi_name            — nom de la colonne "identifiant KPI"        (string)
-	///   col_value               — nom de la colonne "valeur courante"         (string)
-	///   col_threshold_critical  — nom de la colonne "seuil critique"          (string)
-	///   col_threshold_warning   — nom de la colonne "seuil warning"           (string)
-	///   col_unit                — nom de la colonne "unité" (BLANK = ignoré)  (string)
-	///   col_category            — nom de la colonne "catégorie" (BLANK = ignoré) (string)
-	///   col_custom_color        — nom de la colonne "couleur custom" (BLANK = ignoré) (string)
-function 'SmartAlert.Table.Scan' = ```
-		(
-			source_table           : table,
-			col_kpi_name           : string,
-			col_value              : string,
-			col_threshold_critical : string,
-			col_threshold_warning  : string,
-			col_unit               : string,
-			col_category           : string,
-			col_custom_color       : string
-		) =>
-			VAR _raw =
-				ADDCOLUMNS(
-					source_table,
-					"@_val",   PATHITEM(col_value,              1),
-					"@_crit",  PATHITEM(col_threshold_critical, 1),
-					"@_warn",  PATHITEM(col_threshold_warning,  1),
-					"@_name",  PATHITEM(col_kpi_name,           1),
-					"@_unit",  IF(NOT ISBLANK(col_unit),     PATHITEM(col_unit,         1), ""),
-					"@_cat",   IF(NOT ISBLANK(col_category), PATHITEM(col_category,     1), ""),
-					"@_color", IF(NOT ISBLANK(col_custom_color), PATHITEM(col_custom_color, 1), "")
-				)
-
-			VAR _enriched =
-				ADDCOLUMNS(
-					_raw,
-					"@Status",
-						SmartAlert.KPI.Status([@_val], [@_crit], [@_warn]),
-					"@Color",
-						SmartAlert.KPI.Color([@_val], [@_crit], [@_warn], [@_color]),
-					"@Emoji",
-						SWITCH(
-							SmartAlert.KPI.Status([@_val], [@_crit], [@_warn]),
-							"CRITICAL", "🔴",
-							"WARNING",  "🟡",
-							"NORMAL",   "🟢",
-							"INFO",     "🔵",
-							            "⚪"
-						),
-					"@Blink",
-						IF(
-							SmartAlert.KPI.Status([@_val], [@_crit], [@_warn]) = "CRITICAL",
-							"✅ OUI", "❌ NON"
-						)
-				)
-
-			RETURN
-				SELECTCOLUMNS(
-					_enriched,
-					"Alert",              [@Emoji] & "  " & [@Status],
-					"KPI Name",           [@_name],
-					"Current Value",      [@_val],
-					"Unit",               [@_unit],
-					"Color",              [@Color],
-					"Blink",              [@Blink],
-					"Threshold Critical", [@_crit],
-					"Threshold Warning",  [@_warn],
-					"Category",           [@_cat]
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 4 — FILTRES PAR NIVEAU
-	/// -------------------------------------------------------
-
-	/// Retourne uniquement les lignes CRITICAL de la table source.
-	/// Indicateur : 🔴 = clignotement activé dans le visuel.
-	/// Mêmes paramètres que SmartAlert.Table.Scan.
-function 'SmartAlert.KPI.Critical.Display' = ```
-		(
-			source_table           : table,
-			col_kpi_name           : string,
-			col_value              : string,
-			col_threshold_critical : string,
-			col_threshold_warning  : string,
-			col_unit               : string,
-			col_category           : string,
-			col_custom_color       : string
-		) =>
-			VAR _all =
-				SmartAlert.Table.Scan(
-					source_table,
-					col_kpi_name,
-					col_value,
-					col_threshold_critical,
-					col_threshold_warning,
-					col_unit,
-					col_category,
-					col_custom_color
-				)
-			RETURN
-				FILTER(_all, LEFT([Alert], 2) = "🔴")
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// Retourne uniquement les lignes WARNING de la table source.
-	/// Indicateur : 🟡 = affichage statique (pas de clignotement).
-	/// Mêmes paramètres que SmartAlert.Table.Scan.
-function 'SmartAlert.KPI.Warning.Display' = ```
-		(
-			source_table           : table,
-			col_kpi_name           : string,
-			col_value              : string,
-			col_threshold_critical : string,
-			col_threshold_warning  : string,
-			col_unit               : string,
-			col_category           : string,
-			col_custom_color       : string
-		) =>
-			VAR _all =
-				SmartAlert.Table.Scan(
-					source_table,
-					col_kpi_name,
-					col_value,
-					col_threshold_critical,
-					col_threshold_warning,
-					col_unit,
-					col_category,
-					col_custom_color
-				)
-			RETURN
-				FILTER(_all, LEFT([Alert], 2) = "🟡")
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 5 — RÉSUMÉ AGRÉGÉ
-	/// -------------------------------------------------------
-
-	/// Retourne un résumé agrégé par niveau d'alerte sur n'importe quelle table.
-	/// Colonnes : Level | Count | Pct (%) | Action Required
-	/// Paramètres : même interface que SmartAlert.Table.Scan
-	///   (col_unit, col_category, col_custom_color peuvent être BLANK)
-function 'SmartAlert.KPI.Summary' = ```
-		(
-			source_table           : table,
-			col_kpi_name           : string,
-			col_value              : string,
-			col_threshold_critical : string,
-			col_threshold_warning  : string
-		) =>
-			VAR _all =
-				SmartAlert.Table.Scan(
-					source_table,
-					col_kpi_name,
-					col_value,
-					col_threshold_critical,
-					col_threshold_warning,
-					BLANK(),
-					BLANK(),
-					BLANK()
-				)
-
-			VAR _critical = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🔴"))
-			VAR _warning  = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🟡"))
-			VAR _normal   = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🟢"))
-			VAR _info     = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🔵"))
-			VAR _unknown  = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "⚪"))
-			VAR _total    = COUNTROWS(_all)
-
-			RETURN
-				UNION(
-					ROW("Level","🔴 CRITICAL","Count",_critical,"Pct (%)",FORMAT(DIVIDE(_critical,_total)*100,"0.0")&" %","Action Required","⚡ IMMÉDIAT"),
-					ROW("Level","🟡 WARNING", "Count",_warning, "Pct (%)",FORMAT(DIVIDE(_warning, _total)*100,"0.0")&" %","Action Required","⚠️ Surveiller"),
-					ROW("Level","🟢 NORMAL",  "Count",_normal,  "Pct (%)",FORMAT(DIVIDE(_normal,  _total)*100,"0.0")&" %","Action Required","✅ RAS"),
-					ROW("Level","🔵 INFO",    "Count",_info,    "Pct (%)",FORMAT(DIVIDE(_info,    _total)*100,"0.0")&" %","Action Required","ℹ️ Informatif"),
-					ROW("Level","⚪ UNKNOWN", "Count",_unknown, "Pct (%)",FORMAT(DIVIDE(_unknown, _total)*100,"0.0")&" %","Action Required","❓ Vérifier la source"),
-					ROW("Level","── TOTAL",   "Count",_total,   "Pct (%)","100.0 %",                                      "Action Required","")
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 6 — ANALYSE HISTORIQUE
-	/// -------------------------------------------------------
-
-	/// Analyse l'historique d'alertes sur n'importe quelle table temporelle.
-	/// Retourne toutes les occurrences de dépassement (CRITICAL ou WARNING)
-	/// avec l'écart entre la valeur mesurée et le seuil franchi.
-	/// Paramètres :
-	///   source_table            — table historique (ex: ALL(VotreTableHisto))
-	///   col_kpi_name            — nom de colonne identifiant KPI
-	///   col_value               — nom de colonne valeur
-	///   col_threshold_critical  — nom de colonne seuil critique
-	///   col_threshold_warning   — nom de colonne seuil warning
-	///   col_timestamp           — nom de colonne horodatage
-	///   col_unit                — nom de colonne unité (BLANK = ignoré)
-	///   kpi_name_filter         — filtre sur un KPI précis (BLANK = tous les KPI)
-function 'SmartAlert.KPI.History.Analyze' = ```
-		(
-			source_table           : table,
-			col_kpi_name           : string,
-			col_value              : string,
-			col_threshold_critical : string,
-			col_threshold_warning  : string,
-			col_timestamp          : string,
-			col_unit               : string,
-			kpi_name_filter        : string
-		) =>
-			VAR _raw =
-				ADDCOLUMNS(
-					source_table,
-					"@_name",  PATHITEM(col_kpi_name,           1),
-					"@_val",   PATHITEM(col_value,              1),
-					"@_crit",  PATHITEM(col_threshold_critical, 1),
-					"@_warn",  PATHITEM(col_threshold_warning,  1),
-					"@_ts",    PATHITEM(col_timestamp,          1),
-					"@_unit",  IF(NOT ISBLANK(col_unit), PATHITEM(col_unit, 1), "")
-				)
-
-			VAR _filtered =
-				IF(
-					NOT ISBLANK(kpi_name_filter) && LEN(TRIM(kpi_name_filter)) > 0,
-					FILTER(_raw, [@_name] = kpi_name_filter),
-					_raw
-				)
-
-			VAR _enriched =
-				ADDCOLUMNS(
-					_filtered,
-					"@Status",
-						SmartAlert.KPI.Status([@_val], [@_crit], [@_warn])
-				)
-
-			VAR _breaches =
-				FILTER(
-					_enriched,
-					[@Status] = "CRITICAL" || [@Status] = "WARNING"
-				)
-
-			RETURN
-				SELECTCOLUMNS(
-					_breaches,
-					"Timestamp",
-						FORMAT([@_ts], "dd/MM/yyyy HH:mm:ss"),
-					"KPI Name",
-						[@_name],
-					"Status",
-						[@Status],
-					"Value at Breach",
-						[@_val],
-					"Unit",
-						[@_unit],
-					"Threshold Critical",
-						[@_crit],
-					"Threshold Warning",
-						[@_warn],
-					"Exceeded By",
-						VAR _gap_crit = [@_val] - [@_crit]
-						VAR _gap_warn = [@_val] - [@_warn]
-						RETURN
-							IF(
-								[@Status] = "CRITICAL" && NOT ISBLANK([@_crit]),
-								FORMAT(_gap_crit, "0.00") & " " & [@_unit] & " au-dessus du seuil critique",
-								IF(
-									[@Status] = "WARNING" && NOT ISBLANK([@_warn]),
-									FORMAT(_gap_warn, "0.00") & " " & [@_unit] & " au-dessus du seuil warning",
-									"-"
-								)
-							)
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 7 — INTROSPECTION DU MODÈLE (INFO.VIEW.*)
-	/// -------------------------------------------------------
-
-	/// Inspecte toutes les mesures du modèle et identifie celles
-	/// potentiellement liées à une logique d'alerte KPI.
-	/// Détection par mots-clés dans le nom : Status | Alert | KPI |
-	///   Level | State | Flag | Threshold | Seuil | Alerte | Indicator
-	/// Utile pour cartographier les KPI existants avant intégration.
-function 'SmartAlert.Model.AlertScan' = ```
-		() =>
-			VAR _keywords =
-				{
-					"status", "alert", "kpi", "level", "state",
-					"flag", "threshold", "seuil", "alerte", "indicator",
-					"critique", "warning", "critical", "normal"
-				}
-
-			VAR _all_measures =
-				SELECTCOLUMNS(
-					FILTER(
-						INFO.VIEW.MEASURES(),
-						NOT(LEFT([Table], 15) = "LocalDateTable_") &&
-						NOT(LEFT([Table], 18) = "DateTableTemplate_")
-					),
-					"Object Type",    IF([State] = "Valid", "Measure", "Measure ❌"),
-					"Table Name",     [Table],
-					"Measure Name",   IF([IsHidden], "👁‍🗨  " & [Name], [Name]),
-					"Expression",     COALESCE([Expression], ""),
-					"Data Type",      [DataType],
-					"Display Folder", COALESCE([DisplayFolder], ""),
-					"Description",    COALESCE([Description], ""),
-					"@NameLower",     LOWER([Name])
-				)
-
-			RETURN
-				SELECTCOLUMNS(
-					FILTER(
-						_all_measures,
-						CONTAINSSTRING([@NameLower], "status")    ||
-						CONTAINSSTRING([@NameLower], "alert")     ||
-						CONTAINSSTRING([@NameLower], "kpi")       ||
-						CONTAINSSTRING([@NameLower], "level")     ||
-						CONTAINSSTRING([@NameLower], "state")     ||
-						CONTAINSSTRING([@NameLower], "flag")      ||
-						CONTAINSSTRING([@NameLower], "threshold") ||
-						CONTAINSSTRING([@NameLower], "seuil")     ||
-						CONTAINSSTRING([@NameLower], "alerte")    ||
-						CONTAINSSTRING([@NameLower], "indicator") ||
-						CONTAINSSTRING([@NameLower], "critique")  ||
-						CONTAINSSTRING([@NameLower], "warning")   ||
-						CONTAINSSTRING([@NameLower], "critical")  ||
-						CONTAINSSTRING([@NameLower], "normal")
-					),
-					"Object Type",    [Object Type],
-					"Table Name",     [Table Name],
-					"Measure Name",   [Measure Name],
-					"Expression",     [Expression],
-					"Data Type",      [Data Type],
-					"Display Folder", [Display Folder],
-					"Description",    [Description]
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// Audit complet des mesures du modèle — cartographie tous les KPI existants.
-	/// Retourne : Table | Mesure | Expression | Type | Dossier | Description
-	/// Indicateurs : 👁‍🗨 = Masquée | ❌ = Invalide
-	/// Exclut les tables système Power BI (LocalDateTable_, DateTableTemplate_).
-function 'SmartAlert.Model.MeasureAudit' = ```
-		() =>
-			SELECTCOLUMNS(
-				FILTER(
-					INFO.VIEW.MEASURES(),
-					NOT(LEFT([Table], 15) = "LocalDateTable_") &&
-					NOT(LEFT([Table], 18) = "DateTableTemplate_")
-				),
-				"Object Type",    IF([State] = "Valid", "Measure", "Measure ❌"),
-				"Table Name",     [Table],
-				"Measure Name",   IF([IsHidden], "👁‍🗨  " & [Name], [Name]),
-				"Expression",     COALESCE([Expression], ""),
-				"Format String",  COALESCE([FormatStringDefinition], "(Default)"),
-				"Data Type",      [DataType],
-				"Display Folder", COALESCE([DisplayFolder], ""),
-				"Description",    COALESCE([Description], "")
-			)
-		```
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// -------------------------------------------------------
-	/// BLOC 8 — CONFIGURATION
-	/// -------------------------------------------------------
-
-	/// Retourne la table de configuration par défaut de la bibliothèque.
-	/// Aucune table du modèle n'est requise — les valeurs sont embarquées.
-	/// Pour surcharger : copiez-collez ce DATATABLE dans une table calculée
-	/// de votre modèle, puis appelez SmartAlert.Config.Get() dessus.
-function 'SmartAlert.Config.Default' = ```
-		() =>
-			DATATABLE(
-				"ConfigKey",   STRING,
-				"ConfigValue", STRING,
-				"Description", STRING,
-				{
-					{"blink_speed_ms",     "800",   "Vitesse de clignotement en ms (alertes CRITICAL uniquement)"},
-					{"circle_size_px",     "40",    "Taille du cercle indicateur en pixels"},
-					{"show_label",         "true",  "Afficher le libellé du KPI sous le cercle"},
-					{"show_value",         "true",  "Afficher la valeur courante sous le cercle"},
-					{"show_unit",          "true",  "Afficher l'unité de mesure"},
-					{"animation_enabled",  "true",  "Activer les animations (clignotement, pulse)"},
-					{"pulse_on_critical",  "true",  "Activer l'effet pulse (anneau expansif) sur CRITICAL"},
-					{"border_radius_pct",  "50",    "Arrondi du cercle (50 = cercle parfait, 0 = carré)"},
-					{"font_size_label",    "12",    "Taille de police libellé KPI (px)"},
-					{"font_size_value",    "14",    "Taille de police valeur courante (px)"},
-					{"opacity_normal",     "1.0",   "Opacité du cercle état NORMAL"},
-					{"opacity_warning",    "0.9",   "Opacité du cercle état WARNING"},
-					{"shadow_critical",    "true",  "Ombre portée colorée sur les alertes CRITICAL"},
-					{"refresh_interval_s", "30",    "Intervalle de rafraîchissement des données (secondes)"},
-					{"color_critical",     "#FF0000","Couleur hexadécimale état CRITICAL"},
-					{"color_warning",      "#FFA500","Couleur hexadécimale état WARNING"},
-					{"color_normal",       "#00C853","Couleur hexadécimale état NORMAL"},
-					{"color_info",         "#2196F3","Couleur hexadécimale état INFO"},
-					{"color_unknown",      "#9E9E9E","Couleur hexadécimale état UNKNOWN"}
-				}
-			)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-	/// Lit une valeur de configuration depuis n'importe quelle table clé/valeur.
-	/// Retourne "NOT FOUND" avec un message explicatif si la clé est absente.
-	/// Paramètres :
-	///   config_table — table clé/valeur du modèle (ex: ALL(MaTableConfig))
-	///   config_key   — clé recherchée (ex: "blink_speed_ms")
-	/// Astuce : passez SmartAlert.Config.Default() comme config_table si vous
-	///          n'avez pas de table de config dans votre modèle.
-function 'SmartAlert.Config.Get' = ```
-		(
-			config_table : table,
-			config_key   : string
-		) =>
-			VAR _cols    = COLUMNSTATISTICSSKIPGAPS(config_table)
-			VAR _key_col = MAXX(
-				FILTER(INFO.VIEW.COLUMNS(), [Table] = MAXX(config_table, "")),
-				[Name]
-			)
-
-			VAR _result =
-				FILTER(
-					SELECTCOLUMNS(
-						config_table,
-						"@K", PATHITEM("ConfigKey",   1),
-						"@V", PATHITEM("ConfigValue", 1),
-						"@D", PATHITEM("Description", 1)
-					),
-					[@K] = config_key
-				)
-
-			RETURN
-				IF(
-					COUNTROWS(_result) = 0,
-					DATATABLE(
-						"ConfigKey",   STRING,
-						"ConfigValue", STRING,
-						"Description", STRING,
-						{
-							{
-								config_key,
-								"NOT FOUND",
-								"Clé introuvable. Appelez SmartAlert.Config.Default() pour voir les clés disponibles."
-							}
-						}
-					),
-					SELECTCOLUMNS(
-						_result,
-						"ConfigKey",   [@K],
-						"ConfigValue", [@V],
-						"Description", [@D]
-					)
-				)
-		```
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-
-
-/// ============================================================
-/// Annotations globales du modèle
-/// ============================================================
-
-annotation DAXLIB_PackageId      = SmartAlert.Info
-annotation DAXLIB_PackageVersion = 2.0.0
-annotation DAXLIB_PackageDescription = "Bibliothèque universelle d'indicateurs d'alerte KPI pour Power BI — cercles colorés et animés, aucune table fixe requise."
+
+
+
+
+    /// ========================================================
+    /// BLOC 1 — MÉTADONNÉES
+    /// ========================================================
+
+function 'SmartAlert.Info.Author' =
+        () =>
+            DATATABLE(
+                "Name", STRING,
+                "Description", STRING,
+                {
+                    { "Library",       "Smart.AlertIndicator" },
+                    { "Version",       "2.0.0" },
+                    { "Compatibility", "Power BI Import / DirectQuery / Composite" },
+                    { "Author",        "Votre Nom" },
+                    { "Description",   "Alertes KPI universelles" }
+                }
+            )
+
+function 'SmartAlert.Info.Explain' =
+        () =>
+            DATATABLE(
+                "function", STRING,
+                "Description", STRING,
+                {
+                    {
+                        "SmartAlert.KPI.Status",
+                        "Retourne le niveau d’alerte KPI"
+                    },
+                    {
+                        "SmartAlert.KPI.Color",
+                        "Retourne la couleur selon le niveau"
+                    },
+                    {
+                        "SmartAlert.KPI.Evaluate",
+                        "Évalue un KPI unique"
+                    },
+                    {
+                        "SmartAlert.KPI.Summary",
+                        "Retourne un résumé agrégé"
+                    },
+                    {
+                        "SmartAlert.Model.MeasureAudit",
+                        "Audit complet des mesures"
+                    }
+                }
+            )
+
+    /// ========================================================
+    /// BLOC 2 — FONCTIONS KPI
+    /// ========================================================
+
+function 'SmartAlert.KPI.Status' =
+        (
+            kpi_value          : double,
+            threshold_critical : double,
+            threshold_warning  : double
+        ) =>
+            SWITCH(
+                TRUE(),
+
+                ISBLANK(kpi_value),
+                    "UNKNOWN",
+
+                NOT ISBLANK(threshold_critical)
+                    && kpi_value >= threshold_critical,
+                    "CRITICAL",
+
+                NOT ISBLANK(threshold_warning)
+                    && kpi_value >= threshold_warning,
+                    "WARNING",
+
+                "NORMAL"
+            )
+
+function 'SmartAlert.KPI.Color' =
+        (
+            kpi_value          : double,
+            threshold_critical : double,
+            threshold_warning  : double,
+            custom_color       : string
+        ) =>
+
+        VAR _status =
+            SmartAlert.KPI.Status(
+                kpi_value,
+                threshold_critical,
+                threshold_warning
+            )
+
+        RETURN
+            IF(
+                NOT ISBLANK(custom_color)
+                    && LEN(TRIM(custom_color)) > 0,
+
+                custom_color,
+
+                SWITCH(
+                    _status,
+                    "CRITICAL", "#FF0000",
+                    "WARNING",  "#FFA500",
+                    "NORMAL",   "#00C853",
+                    "INFO",     "#2196F3",
+                    "#9E9E9E"
+                )
+            )
+
+    /// ========================================================
+    /// BLOC 3 — ÉVALUATION KPI
+    /// ========================================================
+
+function 'SmartAlert.KPI.Evaluate' =
+        (
+            kpi_name           : string,
+            kpi_value          : double,
+            threshold_critical : double,
+            threshold_warning  : double,
+            unit               : string,
+            category           : string,
+            custom_color       : string
+        ) =>
+
+        VAR _status =
+            SmartAlert.KPI.Status(
+                kpi_value,
+                threshold_critical,
+                threshold_warning
+            )
+
+        VAR _color =
+            SmartAlert.KPI.Color(
+                kpi_value,
+                threshold_critical,
+                threshold_warning,
+                custom_color
+            )
+
+        VAR _emoji =
+            SWITCH(
+                _status,
+                "CRITICAL", "🔴",
+                "WARNING",  "🟡",
+                "NORMAL",   "🟢",
+                "INFO",     "🔵",
+                "⚪"
+            )
+
+        RETURN
+            ROW(
+                "Alert", _emoji & " " & _status,
+                "KPI Name", kpi_name,
+                "Current Value", kpi_value,
+                "Unit", COALESCE(unit, ""),
+                "Color", _color,
+                "Category", COALESCE(category, "")
+            )
+
+    /// ========================================================
+    /// BLOC 4 — SUMMARY
+    /// ========================================================
+
+    function 'SmartAlert.KPI.Summary' =
+        (
+            critical_count : integer,
+            warning_count  : integer,
+            normal_count   : integer
+        ) =>
+
+        VAR _total =
+            critical_count
+            + warning_count
+            + normal_count
+
+        RETURN
+            UNION(
+
+                ROW(
+                    "Level", "🔴 CRITICAL",
+                    "Count", critical_count,
+                    "Pct",
+                    FORMAT(
+                        DIVIDE(critical_count, _total) * 100,
+                        "0.0"
+                    ) & "%"
+                ),
+
+                ROW(
+                    "Level", "🟡 WARNING",
+                    "Count", warning_count,
+                    "Pct",
+                    FORMAT(
+                        DIVIDE(warning_count, _total) * 100,
+                        "0.0"
+                    ) & "%"
+                ),
+
+                ROW(
+                    "Level", "🟢 NORMAL",
+                    "Count", normal_count,
+                    "Pct",
+                    FORMAT(
+                        DIVIDE(normal_count, _total) * 100,
+                        "0.0"
+                    ) & "%"
+                )
+            )
+
+    /// ========================================================
+    /// BLOC 5 — AUDIT DU MODÈLE
+    /// ========================================================
+
+    function 'SmartAlert.Model.MeasureAudit' =
+        () =>
+
+        SELECTCOLUMNS(
+            FILTER(
+                INFO.VIEW.MEASURES(),
+                NOT STARTSWITH([Table], "LocalDateTable")
+            ),
+
+            "Table Name", [Table],
+            "Measure Name", [Name],
+            "Expression", [Expression],
+            "Data Type", [DataType],
+            "Display Folder", [DisplayFolder]
+        )
+
+    /// ========================================================
+    /// BLOC 6 — CONFIGURATION
+    /// ========================================================
+
+    function 'SmartAlert.Config.Default' =
+        () =>
+
+        DATATABLE(
+            "ConfigKey", STRING,
+            "ConfigValue", STRING,
+            {
+                { "blink_speed_ms", "800" },
+                { "circle_size_px", "40" },
+                { "animation_enabled", "true" },
+                { "color_critical", "#FF0000" },
+                { "color_warning", "#FFA500" },
+                { "color_normal", "#00C853" }
+            }
+        )
+	    annotation DAXLIB_PackageId      = "SmartAlert.Info"
+    	annotation DAXLIB_PackageVersion = "2.0.0"
