@@ -1,17 +1,12 @@
-/// ============================================================
-/// Smart.AlertIndicator — Bibliothèque TMDL universelle
-/// Version      : 2.0.0
-/// Compatibilité: Power BI / Tabular Editor
-/// Description  : Bibliothèque universelle d’alertes KPI
-/// ============================================================
 
+	/// Smart.AlertIndicator — Bibliothèque TMDL universelle
+	/// Version      : 2.0.0
+	/// Compatibilité: Power BI / Tabular Editor
+	/// Description  : Bibliothèque universelle d’alertes KPI
 
-
-
-
-    /// ========================================================
-    /// BLOC 1 — MÉTADONNÉES
-    /// ========================================================
+	/// ========================================================
+	/// BLOC 1 — MÉTADONNÉES
+	/// ========================================================
 
 function 'SmartAlert.Info.Author' =
         () =>
@@ -254,5 +249,5 @@ function 'SmartAlert.KPI.Evaluate' =
                 { "color_normal", "#00C853" }
             }
         )
-	    annotation DAXLIB_PackageId      = "SmartAlert.Info"
-    	annotation DAXLIB_PackageVersion = "2.0.0"
+	annotation DAXLIB_PackageId      = "SmartAlert.Info"
+    annotation DAXLIB_PackageVersion = "2.0.0"
