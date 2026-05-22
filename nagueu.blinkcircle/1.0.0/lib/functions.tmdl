@@ -1,860 +1,759 @@
-/// Lists all DAX calculations: Measures, Calculated Columns, Calculated Tables, and Calculation Items.
-/// Indicators: 👁‍🗨 = Hidden, ❌ = Invalid Measure.
-function 'Ankush.SemanticInfo.AllCalc.Describe' = ```
+/// ============================================================
+/// Smart.AlertIndicator — Bibliothèque TMDL universelle
+/// Version     : 2.0.0
+/// Compatibilité: Tout projet Power BI (Import / DirectQuery /
+///                Streaming / Composite)
+/// Description : Alertes visuelles intelligentes sous forme de
+///               cercles colorés et animés pour la surveillance
+///               des KPI. Aucune table fixe requise — fonctionne
+///               via paramètres dynamiques sur n'importe quel
+///               modèle existant.
+/// Usage       : Importez ce fichier dans votre projet via
+///               Tabular Editor ou pbip/tmdl sync.
+///               Appelez SmartAlert.Info.Explain() pour démarrer.
+/// ============================================================
+
+table SmartAlert.Functions
+	lineageTag: 00000001-0000-0000-0000-000000000001
+
+	/// -------------------------------------------------------
+	/// BLOC 1 — MÉTA / DOCUMENTATION
+	/// -------------------------------------------------------
+
+	/// Retourne les informations auteur et projet de la bibliothèque.
+	function 'SmartAlert.Info.Author' = ```
 		() =>
-			VAR _Measures = 
-			    SELECTCOLUMNS(
-			        INFO.VIEW.MEASURES(),
-			        "Object Type", if( [State] = "Valid","Measure","Measure (Invalid❌)" ),
-			        "Table Name", [Table],
-			        "Object Name",  IF([IsHidden], " 👁‍🗨     "&[Name] , [Name]),
-			        "Expression", COALESCE([Expression], ""),
-					"FormatString" , [FormatStringDefinition],
-			        "Description", COALESCE([Description], ""),
-			        "Data Type", [DataType],
-			        "Display Folder", COALESCE([DisplayFolder], "")
-					
-			    )
-			
-			VAR _CalcColumns = 
-			    SELECTCOLUMNS(
-			        FILTER(
-			            INFO.VIEW.COLUMNS(),
-			            NOT(ISBLANK([Expression])) &&
-			            NOT(LEFT([Table], 15) = "LocalDateTable_") &&
-			            NOT(LEFT([Table], 18) = "DateTableTemplate_") &&
-						(LEFT([Name] , 9) <> "rownumber")
-			        ),
-			        "Object Type", "Calculated Column",
-			        "Table Name", [Table],
-			        "Object Name",  IF([IsHidden], " 👁‍🗨     "&[Name] , [Name]),
-			        "Expression", COALESCE([Expression], ""),
-					"FormatString", [FormatString],
-			        "Description", COALESCE([Description], ""),
-			        "Data Type", [DataType],
-			        "Display Folder", COALESCE([DisplayFolder], "")
-			    )
-			
-			VAR _CalcTables = 
-			    SELECTCOLUMNS(
-			        FILTER(
-			            INFO.VIEW.TABLES(),
-			            NOT(ISBLANK([Expression])) &&
-			            NOT(LEFT([Name], 15) = "LocalDateTable_") &&
-			            NOT(LEFT([Name], 18) = "DateTableTemplate_")
-			        ),
-			        "Object Type", "Calculated Table",
-			        "Table Name",  "",
-			        "Object Name",  IF([IsHidden], " 👁‍🗨     "&[Name] , [Name]),
-			        "Expression", COALESCE([Expression], ""),
-					"FormatString","",
-			        "Description", COALESCE([Description], ""),
-			        "Data Type", "Table",
-			        "Display Folder", ""
-			    )
-			
-			VAR _CalcGroupItems = 
-			    SELECTCOLUMNS(
-			        INFO.CALCULATIONITEMS(),
-			        "Object Type", "Calculation Item",
-			        "Table Name", "",
-			        "Object Name", [Name],
-			        "Expression", COALESCE([Expression], ""),
-					"FormatString","",
-			        "Description", COALESCE([Description], ""),
-			        "Data Type", "Variant",
-			        "Display Folder", ""
-			    )
-			
-			VAR _AllCalculations = 
-			    UNION(
-			        _Measures,
-			        _CalcColumns,
-			        _CalcTables,
-			        _CalcGroupItems
-			    )
-			
+			DATATABLE(
+				"Name",        STRING,
+				"Description", STRING,
+				{
+					{ "Library",        "Smart.AlertIndicator"                                          },
+					{ "Version",        "2.0.0"                                                         },
+					{ "Compatibility",  "Power BI Import / DirectQuery / Streaming / Composite"         },
+					{ "Author",         "Votre Nom"                                                     },
+					{ "GitHub_Project", "https://github.com/yourorg/smart-alert-indicator"              },
+					{ "Description",    "Alertes visuelles KPI universelles — aucune table fixe requise"},
+					{ "Usage",          "Appelez SmartAlert.Info.Explain() pour voir toutes les fonctions disponibles" }
+				}
+			)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// Liste toutes les fonctions disponibles avec signature et description.
+function 'SmartAlert.Info.Explain' = ```
+		() =>
+			DATATABLE(
+				"Function",    STRING,
+				"Signature",   STRING,
+				"Description", STRING,
+				{
+					{
+						"SmartAlert.Info.Author",
+						"SmartAlert.Info.Author()",
+						"Retourne les métadonnées auteur/version de la bibliothèque."
+					},
+					{
+						"SmartAlert.Info.Explain",
+						"SmartAlert.Info.Explain()",
+						"Liste toutes les fonctions disponibles avec leur signature complète."
+					},
+					{
+						"SmartAlert.KPI.Status",
+						"SmartAlert.KPI.Status( kpi_value, threshold_critical, threshold_warning )",
+						"Calcule le niveau d'alerte : CRITICAL | WARNING | NORMAL | UNKNOWN. Fonctionne sur n'importe quelle valeur numérique du modèle."
+					},
+					{
+						"SmartAlert.KPI.Color",
+						"SmartAlert.KPI.Color( kpi_value, threshold_critical, threshold_warning, custom_color )",
+						"Retourne la couleur hexadécimale du cercle. Priorité : custom_color > couleur par niveau. Couleurs par défaut : CRITICAL=#FF0000 | WARNING=#FFA500 | NORMAL=#00C853 | INFO=#2196F3 | UNKNOWN=#9E9E9E."
+					},
+					{
+						"SmartAlert.KPI.Evaluate",
+						"SmartAlert.KPI.Evaluate( kpi_name, kpi_value, threshold_critical, threshold_warning, unit, category, custom_color )",
+						"Évalue un KPI unique et retourne une ligne enrichie avec statut, couleur, emoji, flag blink. Point d'entrée universel — adaptez les paramètres à vos colonnes."
+					},
+					{
+						"SmartAlert.Table.Scan",
+						"SmartAlert.Table.Scan( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_unit, col_category, col_custom_color )",
+						"Scanne n'importe quelle table du modèle et retourne tous ses KPI évalués avec statut et couleur. Paramétrez les noms de colonnes selon votre modèle."
+					},
+					{
+						"SmartAlert.Model.AlertScan",
+						"SmartAlert.Model.AlertScan()",
+						"Inspecte toutes les mesures du modèle via INFO.VIEW.MEASURES() et identifie celles liées à une logique d'alerte (noms contenant Status / Alert / KPI / Level / State / Flag)."
+					},
+					{
+						"SmartAlert.KPI.Summary",
+						"SmartAlert.KPI.Summary( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning )",
+						"Résumé agrégé par niveau d'alerte (Count + %) sur n'importe quelle table source."
+					},
+					{
+						"SmartAlert.KPI.Critical.Display",
+						"SmartAlert.KPI.Critical.Display( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_unit, col_category, col_custom_color )",
+						"Filtre et retourne uniquement les lignes CRITICAL de la table source."
+					},
+					{
+						"SmartAlert.KPI.Warning.Display",
+						"SmartAlert.KPI.Warning.Display( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_unit, col_category, col_custom_color )",
+						"Filtre et retourne uniquement les lignes WARNING de la table source."
+					},
+					{
+						"SmartAlert.Config.Default",
+						"SmartAlert.Config.Default()",
+						"Retourne la table de configuration par défaut de la bibliothèque (blink_speed, circle_size, animations…). Copiez-collez dans votre modèle si vous souhaitez surcharger les valeurs."
+					},
+					{
+						"SmartAlert.Config.Get",
+						"SmartAlert.Config.Get( config_table, config_key )",
+						"Lit une valeur de configuration depuis n'importe quelle table clé/valeur de votre modèle. Retourne NOT FOUND si la clé est absente."
+					},
+					{
+						"SmartAlert.KPI.History.Analyze",
+						"SmartAlert.KPI.History.Analyze( source_table, col_kpi_name, col_value, col_threshold_critical, col_threshold_warning, col_timestamp, col_unit, kpi_name_filter )",
+						"Analyse l'historique d'alertes sur n'importe quelle table temporelle. Retourne les occurrences de dépassement avec l'écart mesuré."
+					},
+					{
+						"SmartAlert.Model.MeasureAudit",
+						"SmartAlert.Model.MeasureAudit()",
+						"Audit complet des mesures du modèle : type, table, expression, dossier d'affichage. Utile pour cartographier les KPI existants avant intégration."
+					}
+				}
+			)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// -------------------------------------------------------
+	/// BLOC 2 — FONCTIONS SCALAIRES UNIVERSELLES
+	/// -------------------------------------------------------
+
+	/// Calcule le niveau d'alerte pour n'importe quelle valeur numérique.
+	/// Retourne : "CRITICAL" | "WARNING" | "NORMAL" | "UNKNOWN"
+	/// Compatible avec toute mesure ou colonne numérique du modèle.
+	/// Paramètres :
+	///   kpi_value          — valeur courante (mesure ou colonne)
+	///   threshold_critical — seuil critique (BLANK = ignoré)
+	///   threshold_warning  — seuil warning  (BLANK = ignoré)
+function 'SmartAlert.KPI.Status' = ```
+		(
+			kpi_value          : double,
+			threshold_critical : double,
+			threshold_warning  : double
+		) =>
+			SWITCH(
+				TRUE(),
+				ISBLANK(kpi_value),
+					"UNKNOWN",
+				NOT ISBLANK(threshold_critical) && kpi_value >= threshold_critical,
+					"CRITICAL",
+				NOT ISBLANK(threshold_warning)  && kpi_value >= threshold_warning,
+					"WARNING",
+				"NORMAL"
+			)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// Retourne la couleur hexadécimale correspondant au niveau d'alerte.
+	/// Priorité de résolution :
+	///   1. custom_color si non vide
+	///   2. Couleur par niveau : CRITICAL=#FF0000 | WARNING=#FFA500 |
+	///                           NORMAL=#00C853 | INFO=#2196F3 | UNKNOWN=#9E9E9E
+	/// Paramètres :
+	///   kpi_value          — valeur courante
+	///   threshold_critical — seuil critique
+	///   threshold_warning  — seuil warning
+	///   custom_color       — couleur personnalisée (#hex ou nom CSS), BLANK = ignoré
+function 'SmartAlert.KPI.Color' = ```
+		(
+			kpi_value          : double,
+			threshold_critical : double,
+			threshold_warning  : double,
+			custom_color       : string
+		) =>
+			VAR _status =
+				SmartAlert.KPI.Status(
+					kpi_value,
+					threshold_critical,
+					threshold_warning
+				)
+			VAR _level_color =
+				SWITCH(
+					_status,
+					"CRITICAL", "#FF0000",
+					"WARNING",  "#FFA500",
+					"NORMAL",   "#00C853",
+					"INFO",     "#2196F3",
+					            "#9E9E9E"
+				)
 			RETURN
-			    _AllCalculations
+				IF(
+					NOT ISBLANK(custom_color) && LEN(TRIM(custom_color)) > 0,
+					TRIM(custom_color),
+					_level_color
+				)
 		```
 
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
 
-	annotation DAXLIB_PackageVersion = 1.0.0
 
-/// Returns a Comprehensive Audit/Summery on Table Level for all tables in the Semantic Model.
-/// Indicators: 👁️‍🗨 = Hidden Table, ƒ𝑥 = Calculated Table.
-function 'Ankush.SemanticInfo.AllTableSummery.Describe' = ```
-		() =>
-			
-			    VAR _AllTables = INFO.VIEW.TABLES()
-			    VAR _Tables = FILTER(_AllTables, 
-			        NOT(LEFT([Name], 15) = "LocalDateTable_") && 
-			        NOT(LEFT([Name], 18) = "DateTableTemplate_")
-			    )
-			    VAR _AllColumns = INFO.VIEW.COLUMNS()
-			    VAR _Columns = FILTER(_AllColumns, 
-			        NOT(LEFT([Table], 15) = "LocalDateTable_") && 
-			        NOT(LEFT([Table], 18) = "DateTableTemplate_") &&
-					(LEFT([Name] , 9) <> "rownumber")
-			    )
-			    VAR _Measures = INFO.VIEW.MEASURES()
-			    VAR _AllHierarchies = INFO.HIERARCHIES()
-			    VAR _Hierarchies = 
-									SELECTCOLUMNS(
-										_AllHierarchies,
-										"HierarchyName", [Name],
-										"TableID", [TableID],
-										"Table", 
-											VAR CurrentTableID = [TableID]
-											RETURN MAXX(FILTER(_Tables, [ID] = CurrentTableID), [Name])
-									)
-			    VAR _Relationships = FILTER(
-			            INFO.VIEW.RELATIONSHIPS(), 
-			       NOT(
-			        LEFT([FromTable], 15) = "LocalDateTable_" ||
-			        LEFT([FromTable], 18) = "DateTableTemplate_" ||
-			        LEFT([ToTable], 15) = "LocalDateTable_" ||
-			        LEFT([ToTable], 18) = "DateTableTemplate_"
-			    ) &&
-					(LEFT([Name] , 9) <> "rownumber") )
-			
-			return
-			    SELECTCOLUMNS(
-			        _Tables,
-			        "Table Name", SWITCH(TRUE() , 
-			               [IsHidden] && NOT(ISBLANK([Expression])) , "(ƒ𝑥"&",👁️‍🗨)   ",
-			               [IsHidden] , "(👁️‍🗨)   ", 
-			               NOT(ISBLANK([Expression]))," (ƒ𝑥)   "
-			               ) & [Name],
-			        -- Column Stats
-			        "Total Columns", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Columns, [Table] = CurrentTable)),
-			        "Calculated Columns", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Columns, [Table] = CurrentTable && NOT(ISBLANK([Expression])))),
-			        "Hidden Columns", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Columns, [Table] = CurrentTable && [IsHidden] = TRUE())),
-			        
-			        -- Measure Stats
-			        "Measure Count", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Measures, [Table] = CurrentTable)),
-			        "Hidden Measures", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Measures, [Table] = CurrentTable && [IsHidden] = TRUE())),
-			        
-			        -- Relationship Stats
-			        "Relationships (From)", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Relationships, [toTable] = CurrentTable)),
-			        "Relationships (To)", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Relationships, [fromTable] = CurrentTable)),
-						        
-			        -- Hierarchy Stats
-			        "Hierarchy Count ( user defined )", 
-			            VAR CurrentTable = [Name]
-			            RETURN COUNTROWS(FILTER(_Hierarchies, [Table] = CurrentTable)),
-					  -- Basic Metadata
-			        "Storage Mode", [StorageMode],
-			        "Data Category", [DataCategory],
-			        "Description", [Description]
-			        
-			    )
+	/// -------------------------------------------------------
+	/// BLOC 3 — ÉVALUATION UNIVERSELLE (TABLE AGNOSTIQUE)
+	/// -------------------------------------------------------
+
+	/// Évalue un KPI unique et retourne une ligne enrichie.
+	/// Utilisez cette fonction comme brique de base pour vos
+	/// colonnes calculées ou tables calculées personnalisées.
+	/// Paramètres : tous scalaires, adaptez à vos colonnes.
+function 'SmartAlert.KPI.Evaluate' = ```
+		(
+			kpi_name           : string,
+			kpi_value          : double,
+			threshold_critical : double,
+			threshold_warning  : double,
+			unit               : string,
+			category           : string,
+			custom_color       : string
+		) =>
+			VAR _status =
+				SmartAlert.KPI.Status(
+					kpi_value,
+					threshold_critical,
+					threshold_warning
+				)
+			VAR _color =
+				SmartAlert.KPI.Color(
+					kpi_value,
+					threshold_critical,
+					threshold_warning,
+					custom_color
+				)
+			VAR _emoji =
+				SWITCH(
+					_status,
+					"CRITICAL", "🔴",
+					"WARNING",  "🟡",
+					"NORMAL",   "🟢",
+					"INFO",     "🔵",
+					            "⚪"
+				)
+			VAR _blink =
+				IF(_status = "CRITICAL", "✅ OUI", "❌ NON")
+
+			RETURN
+				ROW(
+					"Alert",              _emoji & "  " & _status,
+					"KPI Name",           kpi_name,
+					"Current Value",      kpi_value,
+					"Unit",               COALESCE(unit, ""),
+					"Color",              _color,
+					"Blink",              _blink,
+					"Threshold Critical", threshold_critical,
+					"Threshold Warning",  threshold_warning,
+					"Category",           COALESCE(category, "")
+				)
 		```
-	
 
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
 
-	annotation DAXLIB_PackageVersion = 1.0.0
 
-/// Returns Author/project related information for contribution purpose.
-function 'Ankush.SemanticInfo.Auther' = ```
-		() =>
-		
-		        DATATABLE(
-		            "Name", STRING,
-		            "Description", STRING,
-					
-		            {
-						{ "Author" , 
-						"ANKUSH SHARMA"
-						},
-		                {
-		                    "Linkedin",
-		                    "https://www.linkedin.com/in/ankush-sharma-00007/"
-						},
-		                 {
-		                    "GitHub_Project",
-		                    "https://github.com/Ankush-Sharma06/Ankush.SemanticInfo"
-						}
-		            }
-		        )
-		```
-	
+	/// Scanne n'importe quelle table du modèle et retourne tous ses KPI évalués.
+	/// Aucune structure de table imposée — passez les noms de colonnes en paramètres.
+	/// Paramètres :
+	///   source_table            — table à analyser (ex: ALL(VotreTable))
+	///   col_kpi_name            — nom de la colonne "identifiant KPI"        (string)
+	///   col_value               — nom de la colonne "valeur courante"         (string)
+	///   col_threshold_critical  — nom de la colonne "seuil critique"          (string)
+	///   col_threshold_warning   — nom de la colonne "seuil warning"           (string)
+	///   col_unit                — nom de la colonne "unité" (BLANK = ignoré)  (string)
+	///   col_category            — nom de la colonne "catégorie" (BLANK = ignoré) (string)
+	///   col_custom_color        — nom de la colonne "couleur custom" (BLANK = ignoré) (string)
+function 'SmartAlert.Table.Scan' = ```
+		(
+			source_table           : table,
+			col_kpi_name           : string,
+			col_value              : string,
+			col_threshold_critical : string,
+			col_threshold_warning  : string,
+			col_unit               : string,
+			col_category           : string,
+			col_custom_color       : string
+		) =>
+			VAR _raw =
+				ADDCOLUMNS(
+					source_table,
+					"@_val",   PATHITEM(col_value,              1),
+					"@_crit",  PATHITEM(col_threshold_critical, 1),
+					"@_warn",  PATHITEM(col_threshold_warning,  1),
+					"@_name",  PATHITEM(col_kpi_name,           1),
+					"@_unit",  IF(NOT ISBLANK(col_unit),     PATHITEM(col_unit,         1), ""),
+					"@_cat",   IF(NOT ISBLANK(col_category), PATHITEM(col_category,     1), ""),
+					"@_color", IF(NOT ISBLANK(col_custom_color), PATHITEM(col_custom_color, 1), "")
+				)
 
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-function 'Ankush.SemanticInfo.Dax_Dependancy.Show' = ```
-		( _table_name : string , _column_name : string ) =>
-			
-			var _calcdependencies = 
-				
-				FILTER(
-					INFO.CALCDEPENDENCY(),
-					
-							NOT(LEFT([TABLE], 15) = "LocalDateTable_") && NOT(LEFT([TABLE], 18) = "DateTableTemplate_") &&
-							NOT(LEFT([REFERENCED_TABLE], 15) = "LocalDateTable_") && NOT(LEFT([REFERENCED_TABLE], 18) = "DateTableTemplate_")
-				 )
-									
-			
-			
-			var  _filtered_table = filter(_calcdependencies ,
-			                            [TABLE] = _table_name && [OBJECT] = _column_name &&
-										[OBJECT_TYPE] in {"CALC_COLUMN","CALC_TABLE","MEASURE"}
-										)
-			
-			var _tbl = 
-						SELECTCOLUMNS( _filtered_table , 
-						            //  [TABLE],
-									//  [OBJECT],
-									//  [EXPRESSION],
-									"Table", [REFERENCED_TABLE],
-									"Object",[REFERENCED_OBJECT],
-									"Expression",[REFERENCED_EXPRESSION]
+			VAR _enriched =
+				ADDCOLUMNS(
+					_raw,
+					"@Status",
+						SmartAlert.KPI.Status([@_val], [@_crit], [@_warn]),
+					"@Color",
+						SmartAlert.KPI.Color([@_val], [@_crit], [@_warn], [@_color]),
+					"@Emoji",
+						SWITCH(
+							SmartAlert.KPI.Status([@_val], [@_crit], [@_warn]),
+							"CRITICAL", "🔴",
+							"WARNING",  "🟡",
+							"NORMAL",   "🟢",
+							"INFO",     "🔵",
+							            "⚪"
+						),
+					"@Blink",
+						IF(
+							SmartAlert.KPI.Status([@_val], [@_crit], [@_warn]) = "CRITICAL",
+							"✅ OUI", "❌ NON"
 						)
-			
-			RETURN _tbl
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Finds all DAX calculations that reference the specified column or measure.
-/// Parameters: table_name (text), col_name (text). Useful for impact analysis before changes.
-function 'Ankush.SemanticInfo.Dax_Impact.Show' = ```
-		( table_name : string val , col_name : string val ) =>
-			
-		var _allcalc = Ankush.SemanticInfo.AllCalc.Describe() 
-					var allexp = 
-					    
-							FILTER( _allcalc ,
-		                    CONTAINSSTRING( [Expression] , "["& col_name &"]"  )
-							)
-		                    
-		            
-		            var _filtered  = 
-		              ADDCOLUMNS(allexp , 
-		              "Flag", 
-		                    if( 
-		                        or ( 
-							   CONTAINSSTRING( [Expression] , table_name&"["&col_name&"]"  ),
-		                       CONTAINSSTRING( [Expression] , "'"&table_name&"'"&"["&col_name&"]")
-		                        ) , 
-		                        1 ,
-		                         
-		                         if ( [Table Name] = table_name , 1 , 0)
-		                        
-		                        )
-		                
-		
-		              )
-		
-		            var final_table = FILTER(_filtered , 
-		
-		                     [Flag] = 1) 
-		                   
-							      
-		            
-		           RETURN
-		            
-		                            SELECTCOLUMNS(
-		                    final_table,
-		                    "Object Type", [Object Type],
-		                    "Table Name", [Table Name],
-		                    "Object Name", [Object Name],
-		                    "Expression", [Expression],
-		                    "FormatString", [FormatString],
-		                    "Description", [Description],
-		                    "Data Type", [Data Type],
-		                    "Display Folder", [Display Folder]
-		                )
-		```
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-	
-
-function 'Ankush.SemanticInfo.Explain' = ```
-		() =>
-		
-		        DATATABLE(
-		            "Name", STRING,
-		            "Description", STRING,
-					
-		            {
-						{ "Author" , 
-						"ANKUSH SHARMA - ( Use Ankush.SemanticInfo.Auther() for more information )"
-						},
-						{ "lib. Version" , 
-						"1.0.0"
-						},
-		                {
-		                    "Ankush.SemanticInfo.Tables.Describe",
-		                    "Comprehensive column audit for the provided Table Name from the Semantic Model. Indicators: 👁️‍🗨 = Hidden, ƒ𝑥 = Calculated Column."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.AllCalc.Describe",
-		                    "Lists all DAX calculations: Measures, Calculated Columns, Calculated Tables, and Calculation Items. Indicators: 👁‍🗨 = Hidden, ❌ = Invalid Measure."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.AllTableSummery.Describe",
-		                    "Returns a Comprehensive Audit/Summery on Table Level for all tables in the Semantic Model. Indicators: 👁️‍🗨 = Hidden Table, ƒ𝑥 = Calculated Table."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.Dax_Impact.Show",
-		                    "Finds all DAX calculations that reference the specified column or measure. Parameters: table_name (text), col_name (text). Useful for impact analysis before changes."
-		                },
-						{
-		                    "Ankush.SemanticInfo.Dax_Dependancy.Show",
-		                    "Finds all Columns and calculations that specified column has dependancy on. Parameters: table_name (text), col_name (text). Useful for impact analysis before changes."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.HiddenObjects.Display",
-		                    "Takes parameter as string to specify object , Returns a table with list of hidden Objects from the semantic model. Parameters :- ""Columns"" , ""Measures"" , ""Tables"""
-		                },
-		                {
-		                    "Ankush.SemanticInfo.Measures.Display",
-		                    "Returns all measures from the semantic model with their expressions and metadata. Indicators: 👁‍🗨 = Hidden, ❌ = Invalid."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.Model.Describe",
-		                    "Returns the Table with Comprehensive Summery/Audit of the semantic model."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.Relationships.Display",
-		                    "Returns All relationship defined in the Semantic Model ( excluding internal tables created by PBI ) Indicators: 1️⃣ = One, *️⃣ = Many, ━━━▶ = Single, ◀━━▶ = Bi-Di, 🟢 = Active, ⚫ = Inactive."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.RLS.Display",
-		                    "Lists all RLS roles with their table filter expressions for security auditing."
-		                },
-		                {
-		                    "Ankush.SemanticInfo.TableNames.Display",
-		                    "Lists all table names in the model (excludes auto-generated date tables). Indicator: 👁‍🗨 = Hidden Table."
-		                }
-		            }
-		        )
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Takes parameter as string to specify object , Returns a table with list of hidden Objects from the semantic model.
-/// Parameters :- "Columns" , "Measures" , "Tables"
-function 'Ankush.SemanticInfo.HiddenObjects.Display' = ```
-		(parameter : string) =>
-		    var _parameter = LOWER(parameter)
-		
-		    VAR _Measures = 
-		    SELECTCOLUMNS(
-		        FILTER(INFO.VIEW.MEASURES(),[IsHidden] = true),
-		        "Object Type", IF([State] = "Valid", "Measure", "Measure (Invalid❌)"),
-		        "Source", "measures",
-		        "Table Name", [Table],
-		        "Object Name", IF([IsHidden], " 👁‍🗨     " & [Name], [Name]),
-		        "Expression", COALESCE([Expression], ""),
-		        "FormatString", [FormatStringDefinition],
-		        "Description", COALESCE([Description], ""),
-		        "Data Type", [DataType],
-		        "Display Folder", COALESCE([DisplayFolder], "")
-		    )
-		
-		    VAR _Columns = 
-		    SELECTCOLUMNS(
-		        FILTER(
-		            INFO.VIEW.COLUMNS(),
-		            NOT(LEFT([Table], 15) = "LocalDateTable_") &&
-		            NOT(LEFT([Table], 18) = "DateTableTemplate_") &&
-		            (LEFT([Name], 9) <> "rownumber") && 
-					[IsHidden] = true
-		        ),
-		        "Object Type", "Column",
-		        "Source", "columns",
-		        "Table Name", [Table],
-		        "Object Name", SWITCH(TRUE() , 
-		               [IsHidden] && NOT(ISBLANK([Expression])) , "(ƒ𝑥"&",👁️‍🗨)   ",
-		               [IsHidden] , "(👁️‍🗨)   ", 
-		               NOT(ISBLANK([Expression]))," (ƒ𝑥)   "
-		               ) & [Name],
-		        "Expression", COALESCE([Expression], ""),
-		        "FormatString", [FormatString],
-		        "Description", COALESCE([Description], ""),
-		        "Data Type", [DataType],
-		        "Display Folder", COALESCE([DisplayFolder], "")
-		    )
-		
-		    VAR _CalcTables = 
-		    SELECTCOLUMNS(
-		        FILTER(
-		            INFO.VIEW.TABLES(),
-		            NOT(LEFT([Name], 15) = "LocalDateTable_") &&
-		            NOT(LEFT([Name], 18) = "DateTableTemplate_") && 
-					[IsHidden] = true
-		        ),
-		        "Object Type", "Table",
-		        "Source", "tables",
-		        "Table Name", "",
-		        "Object Name", SWITCH(TRUE() , 
-		               [IsHidden] && NOT(ISBLANK([Expression])) , "(ƒ𝑥"&",👁️‍🗨)   ",
-		               [IsHidden] , "(👁️‍🗨)   ", 
-		               NOT(ISBLANK([Expression]))," (ƒ𝑥)   "
-		               ) & [Name],
-		        "Expression", COALESCE([Expression], ""),
-		        "FormatString", "",
-		        "Description", COALESCE([Description], ""),
-		        "Data Type", "Table",
-		        "Display Folder", ""
-		    )
-		
-		    VAR _AllCombined = 
-		        UNION(_Measures, _Columns, _CalcTables)
-		
-		    VAR _result = 
-		        FILTER(_AllCombined, [Source] = _parameter )
-		
-		RETURN
-		    SELECTCOLUMNS(
-		        _result,
-		        "Object Type", [Object Type],
-		        "Table Name", [Table Name],
-		        "Object Name", [Object Name],
-		        "Expression", [Expression],
-		        "FormatString", [FormatString],
-		        "Description", [Description],
-		        "Data Type", [Data Type],
-		        "Display Folder", [Display Folder]
-		    )
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Returns all measures from the semantic model with their expressions and metadata.
-/// Indicators: 👁‍🗨 = Hidden, ❌ = Invalid.
-function 'Ankush.SemanticInfo.Measures.Display' = ```
-		() => 
-			
-			var Dax_calc = Ankush.SemanticInfo.AllCalc.Describe()
-			
-			var _measures = FILTER( Dax_calc , 
-			
-			                     or( [Object Type] = "Measure" , [Object Type]="Measure (Invalid❌)")
-			
-			)
-			
-			
-			RETURN _measures
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Returns the Table with Comprehensive Summery/Audit of the semantic model,
-function 'Ankush.SemanticInfo.Model.Describe' = ```
-		() => 
-			    VAR _AllTables = INFO.VIEW.TABLES()
-			    VAR _Tables = FILTER(_AllTables, NOT(LEFT([Name], 15) = "LocalDateTable_") && NOT(LEFT([Name], 18) = "DateTableTemplate_"))
-			    VAR _AllColumns = INFO.VIEW.COLUMNS()
-			    VAR _Columns = FILTER(_AllColumns, NOT(LEFT([Table], 15) = "LocalDateTable_") && NOT(LEFT([Table], 18) = "DateTableTemplate_") && (LEFT([Name] , 9) <> "rownumber"))
-			    VAR _Measures = INFO.VIEW.MEASURES()
-			    VAR _Relationships =  FILTER(
-			            INFO.VIEW.RELATIONSHIPS(), 
-			       NOT(
-			        LEFT([FromTable], 15) = "LocalDateTable_" ||
-			        LEFT([FromTable], 18) = "DateTableTemplate_" ||
-			        LEFT([ToTable], 15) = "LocalDateTable_" ||
-			        LEFT([ToTable], 18) = "DateTableTemplate_"
-			    ) &&
-					(LEFT([Name] , 9) <> "rownumber") )
-			    VAR _Roles = INFO.ROLES()
-			    VAR _CalcGroups = INFO.CALCULATIONGROUPS()
-			    VAR _Perspectives = INFO.PERSPECTIVES()
-			    VAR _Hierarchies = INFO.HIERARCHIES()
-				var _model = INFO.MODEL()
-			
-			    -- Inventory Logic
-			    VAR _Count_Tables = COUNTROWS(_Tables)
-			    VAR _Count_CalcTables = COUNTROWS(FILTER(_Tables, NOT(ISBLANK([Expression]))))
-			    VAR _Count_Cols = COUNTROWS(_Columns)
-			    VAR _Count_CalcCols = COUNTROWS(FILTER(_Columns, NOT(ISBLANK([Expression]))))
-			    VAR _Count_Measures = COUNTROWS(_Measures)
-			    VAR _Count_CalcGroups = COUNTROWS(_CalcGroups)
-			    VAR _Count_Hierarchies = COUNTROWS(_Hierarchies)
-			    
-			    -- Visibility Logic
-			    VAR _Count_HiddenTables = COUNTROWS(FILTER(_Tables, [IsHidden] = TRUE()))
-			    VAR _Count_HiddenCols = COUNTROWS(FILTER(_Columns, [IsHidden] = TRUE()))
-			    VAR _Count_HiddenMeasures = COUNTROWS(FILTER(_Measures, [IsHidden] = TRUE()))
-			
-			    -- Relationship Logic
-			    VAR _Count_Rels_Total = COUNTROWS(_Relationships)
-			    VAR _Count_Rels_Active = COUNTROWS(FILTER(_Relationships, [IsActive] = TRUE()))
-			    VAR _Count_Rels_Inactive = COUNTROWS(FILTER(_Relationships, [IsActive] = FALSE()))
-			    VAR _Count_Rels_Single = COUNTROWS(FILTER(_Relationships, [CrossFilteringBehavior] = "OneDirection"))
-			    VAR _Count_Rels_BiDi = COUNTROWS(FILTER(_Relationships, [CrossFilteringBehavior] = "BothDirections"))
-			
-			    RETURN
-			    UNION(
-					ROW( "Type", "Model",  "Object", "Culture",          "Total Count" , maxx(_model, [Culture]) ),
-			        ROW("Type", "Inventory",     "Object", "Total Tables",          "Total Count", FORMAT(_Count_Tables, "General Number")),
-			        ROW("Type", "Inventory",     "Object", "Calculated Tables",     "Total Count", FORMAT(_Count_CalcTables, "General Number")),
-			        ROW("Type", "Inventory",     "Object", "Total Columns",         "Total Count", FORMAT(_Count_Cols, "General Number")),
-			        ROW("Type", "Inventory",     "Object", "Calculated Columns",    "Total Count", FORMAT(_Count_CalcCols, "General Number")),
-			        ROW("Type", "Inventory",     "Object", "Total Measures",        "Total Count", FORMAT(_Count_Measures, "General Number")),
-			        ROW("Type", "Inventory",     "Object", "Calculation Groups",    "Total Count", FORMAT(_Count_CalcGroups, "General Number")),
-			        ROW("Type", "Inventory",     "Object", "Hierarchies( internal + user defined) ",           "Total Count", FORMAT(_Count_Hierarchies, "General Number")),
-			        ROW("Type", "Visibility",    "Object", "Hidden Tables",         "Total Count", FORMAT(_Count_HiddenTables, "General Number")),
-			        ROW("Type", "Visibility",    "Object", "Hidden Columns",        "Total Count", FORMAT(_Count_HiddenCols, "General Number")),
-			        ROW("Type", "Visibility",    "Object", "Hidden Measures",       "Total Count", FORMAT(_Count_HiddenMeasures, "General Number")),
-			        ROW("Type", "Relationships", "Object", "Total Relationships",   "Total Count", FORMAT(_Count_Rels_Total, "General Number")),
-			        ROW("Type", "Relationships", "Object", "Active Relationships",  "Total Count", FORMAT(_Count_Rels_Active, "General Number")),
-			        ROW("Type", "Relationships", "Object", "Inactive Relationships","Total Count", FORMAT(_Count_Rels_Inactive, "General Number")),
-			        ROW("Type", "Relationships", "Object", "Single Direction",      "Total Count", FORMAT(_Count_Rels_Single, "General Number")),
-			        ROW("Type", "Relationships", "Object", "Bi-Directional",        "Total Count", FORMAT(_Count_Rels_BiDi, "General Number")),
-			        ROW("Type", "Security",      "Object", "Total Roles (RLS)",     "Total Count", FORMAT(COUNTROWS(_Roles), "General Number")),
-			        ROW("Type", "Presentation",  "Object", "Perspectives",          "Total Count", FORMAT(COUNTROWS(_Perspectives), "General Number"))
-			    )
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Returns All relationship defined in the Semantic Model ( excluding internal tables created by PBI )
-/// Indicators: 1️⃣ = One, *️⃣ = Many, ━━━▶ = Single, ◀━━▶ = Bi-Di, 🟢 = Active, ⚫ = Inactive.
-function 'Ankush.SemanticInfo.Relationships.Display' = ```
-		() =>
-			
-			var _relationshipTable = 
-			    SELECTCOLUMNS(
-			        
-					FILTER(
-			            INFO.VIEW.RELATIONSHIPS(), 
-			       NOT(
-			        LEFT([FromTable], 15) = "LocalDateTable_" ||
-			        LEFT([FromTable], 18) = "DateTableTemplate_" ||
-			        LEFT([ToTable], 15) = "LocalDateTable_" ||
-			        LEFT([ToTable], 18) = "DateTableTemplate_"
-			    ) &&
-					(LEFT([Name] , 9) <> "rownumber") ),
-			        "RelFromTable", [FromTable],
-			        "RelFromColumn", [FromColumn],
-			        "RelToTable", [ToTable],
-			        "RelToColumn", [ToColumn],
-			        "RelIsActive", [IsActive],
-			        "RelCrossFilter", [CrossFilteringBehavior],
-					[ToCardinality] ,
-					 [FromCardinality]
-			    )
-				
-				var _relationship_conacat = 
-				
-				SELECTCOLUMNS(_relationshipTable , 
-				
-				    " Relation " , 
-							  
-							  [RelToTable] & "[" & [RelToColumn] & "]" & "  "  &
-							  
-							  if( [toCardinality] ="one" , "1️⃣" , "*️⃣")
-							  & " " & 
-							  
-							  if ( [RelCrossFilter] = "onedirection" , 
-							   "━━━▶" , "◀━━▶" ) & 
-							   
-							    if( [fromCardinality] ="one" , "1️⃣" , "*️⃣")
-							  & " " 
-							   
-							   & "  " & [RelfromTable] & "[" & [RelfromColumn] & "]"
-							   
-							   & if ( [RelIsActive] , "   --  🟢 {Active} " , "    -- ⚫ {Inactive}" ),
-			
-			        "toTable" , [RelFromTable],
-				    "tocolumn" ,[RelFromColumn],
-				    "fromtable" , [RelToTable],
-				    "fromcolumn" , [ReltoColumn]
-							  
 				)
-				
-				return 
-				_relationship_conacat
-		```
-	
 
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Lists all RLS roles with their table filter expressions for security auditing.
-function 'Ankush.SemanticInfo.RLS.Display' = ```
-		()=>
-			    
-			    VAR _Roles = INFO.ROLES()
-			    VAR _TablePermissions = INFO.TABLEPERMISSIONS()
-			    VAR _Tables = INFO.VIEW.TABLES()
-			
-			    VAR _RoleDetails = 
-			        ADDCOLUMNS(
-			            _TablePermissions,
-			            "RoleName",
-			                VAR _currentRoleID = [RoleID]
-			                RETURN MAXX(FILTER(_Roles, [ID] = _currentRoleID), [Name]),
-			            "RoleDescription",
-			                VAR _currentRoleID = [RoleID]
-			                RETURN MAXX(FILTER(_Roles, [ID] = _currentRoleID), [Description]),
-			            "TableName",
-			                VAR _currentTableID = [TableID]
-			                RETURN MAXX(FILTER(_Tables, [ID] = _currentTableID), [Name])
-			        )
-			
-			    VAR _FilteredResults = 
-			        FILTER(
-			            _RoleDetails,
-			            NOT(ISBLANK([FilterExpression]))
-			        )
-			
-			    RETURN
-			        SELECTCOLUMNS(
-			            _FilteredResults,
-			            "Role Name", [RoleName],
-			            "Filter Table ", [TableName],
-			            "Filter Expression", [FilterExpression],
-			            "Role Description", COALESCE([RoleDescription], "-")
-			        )
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Lists all table names in the model (excludes auto-generated date tables).
-/// Indicator: 👁‍🗨 = Hidden Table.
-function 'Ankush.SemanticInfo.TableNames.Display' = ```
-		() =>
-			
-			VAR _Tables =
-			 
-			 FILTER(INFO.VIEW.TABLES(), 
-			        NOT(LEFT([Name], 15) = "LocalDateTable_") && 
-			        NOT(LEFT([Name], 18) = "DateTableTemplate_")
-			)
-					
-					
-			var _selected_col = 
-			
-					SELECTCOLUMNS(_tables , 
-					
-					        "Table_Name" , SWITCH(TRUE() , 
-			               [IsHidden] && NOT(ISBLANK([Expression])) , "(ƒ𝑥"&",👁️‍🗨)   ",
-			               [IsHidden] , "(👁️‍🗨)   ", 
-			               NOT(ISBLANK([Expression]))," (ƒ𝑥)   "
-			               ) & [Name] 
-							
-					)
-					
-			RETURN _selected_col
-			
-			
-		```
-	
-
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
-
-	annotation DAXLIB_PackageVersion = 1.0.0
-
-/// Comprehensive column audit for the provided Table Name from the Semantic Model.
-/// Indicators: 👁️‍🗨 = Hidden, ƒ𝑥 = Calculated Column.
-function 'Ankush.SemanticInfo.Tables.Describe' = ```
-		(Table_Name : Table) =>
-			// var Table_Name = ALL(sales_report_view)
-			VAR CsvString = TOCSV(Table_Name)
-			VAR StartPos = FIND("'", CsvString) + 1
-			VAR EndPos = FIND("'[", CsvString)
-			var _Table =  MID(CsvString, StartPos, EndPos - StartPos) 
-			VAR _AllColumns = 
-			   SELECTCOLUMNS(
-			        FILTER(
-			            INFO.VIEW.COLUMNS(), 
-			        NOT(LEFT([Table], 15) = "LocalDateTable_") && 
-			        NOT(LEFT([Table], 18) = "DateTableTemplate_") &&
-					(LEFT([Name] , 9) <> "rownumber") &&
-			        [Table] = _Table
-			        ),
-			        "ColID", [ID],
-			        "ColName", [Name],
-			        "ColTable", [Table],
-			        "ColDataType", COALESCE([DataType], "Unknown"),
-			        "ColType", [Type],
-			        "IsHidden", [IsHidden],
-			        "ColFormatString", COALESCE([FormatString], "(Default)"),
-			        "ColDisplayFolder", COALESCE([DisplayFolder], ""),
-			        "ColDataCategory", COALESCE([DataCategory], ""),
-			        "ColSummarizeBy", COALESCE([SummarizeBy], "Default"),
-			        // "ColIsKey", [IsKey],
-			        // "ColIsUnique", [IsUnique],
-			        // "ColIsNullable", [IsNullable],
-			        "ColSortBy", [SortByColumn],
-			        "ColDescription", COALESCE([Description], ""),
-			        "Expression", COALESCE([Expression], ""),
-			        "ColSourceColumn", COALESCE([SourceColumn], "")
-			        // "ColAlignment", COALESCE([Alignment], "Default")
-			        
-			    )
-			
-			VAR _AllLevels = 
-			    SELECTCOLUMNS(
-			        INFO.LEVELS(),
-			        "LevelColumnID", [ColumnID]
-			    )
-			       
-			
-			var _relationship_conacat = 
-			          var _relationshipTable = 
-			    SELECTCOLUMNS(
-			        
-					FILTER(
-			            INFO.VIEW.RELATIONSHIPS(), 
-			       NOT(
-			        LEFT([FromTable], 15) = "LocalDateTable_" ||
-			        LEFT([FromTable], 18) = "DateTableTemplate_" ||
-			        LEFT([ToTable], 15) = "LocalDateTable_" ||
-			        LEFT([ToTable], 18) = "DateTableTemplate_"
-			    ) &&
-					(LEFT([Name] , 9) <> "rownumber") ),
-			        "RelFromTable", [FromTable],
-			        "RelFromColumn", [FromColumn],
-			        "RelToTable", [ToTable],
-			        "RelToColumn", [ToColumn],
-			        "RelIsActive", [IsActive],
-			        "RelCrossFilter", [CrossFilteringBehavior],
-					[ToCardinality] ,
-					 [FromCardinality]
-			    )
-				
-				var _relationship_conacat = 
-				
-				SELECTCOLUMNS(_relationshipTable , 
-				"toTable" , [RelFromTable],
-				"tocolumn" ,[RelFromColumn],
-				"fromtable" , [RelToTable],
-				"fromcolumn" , [ReltoColumn],
-				              " Relation " , 
-							  
-							  [RelToTable] & "[" & [RelToColumn] & "]" & "  "  &
-							  
-							  if( [toCardinality] ="one" , "1️⃣" , "*️⃣")
-							  & " " & 
-							  
-							  if ( [RelCrossFilter] = "onedirection" , 
-							   "━━━▶" , "◀━━▶" ) & 
-							   
-							    if( [fromCardinality] ="one" , "1️⃣" , "*️⃣")
-							  & " " 
-							   
-							   & "  " & [RelfromTable] & "[" & [RelfromColumn] & "]"
-							   
-							   & if ( [RelIsActive] , "   --  🟢 {Active} " , "    -- ⚫ {Inactive}" )
-							  
-				)
-				
-				return 
-				_relationship_conacat
-				
-			
-			VAR _Result = 
-			    ADDCOLUMNS(
-			        _AllColumns,
-			        "Relationship",
-			            VAR _currCol = [ColName]
-			            VAR _currTable = [ColTable]
-			            VAR _rels = 
-			                 FILTER(
-			                    _relationship_conacat,
-			                    or(
-			                    ( [fromtable] = _currTable && [fromcolumn] = _currCol ) ,
-								( [totable] = _currTable && [tocolumn] = _currCol )
-			                    )
-			                ) 
-			                
-			            RETURN 
-			                IF(
-			                    COUNTROWS(_rels) = 0,
-			                    "-",
-			                    CONCATENATEX(_rels , [ Relation ] , " ┃ " ) 
-			                    
-			                )
-							,
-			        "@IsInHierarchy",
-			            VAR _currColID = [ColID]
-			            VAR _hierCount = 
-			                COUNTROWS(
-			                    FILTER(
-			                        _AllLevels,
-			                        [LevelColumnID] = _currColID
-			                    )
-			                )
-			            RETURN IF(_hierCount > 0, "Yes", "No"),
-			        "@UsedInCalc",
-			        VAR _col_name = [ColName]
-			        var impacted_cal = Ankush.SemanticInfo.Dax_Impact.Show( _Table , _col_name)
-								      
-			            
-			            RETURN COUNTROWS(impacted_cal)
-			    ) 
 			RETURN
-			   SELECTCOLUMNS(
-			        _Result,
-					"Column Type", 
-			            [ColType] ,
-			        "Column Name",
-					 SWITCH(TRUE() , 
-			               [IsHidden] && NOT(ISBLANK([Expression])) , "(ƒ𝑥"&",👁️‍🗨)   ",
-			               [IsHidden] , "(👁️‍🗨)   ", 
-			               NOT(ISBLANK([Expression]))," (ƒ𝑥)   "
-			               ) & [colName],
-					 "Source Column", IF(LEN([ColSourceColumn]) > 0, [ColSourceColumn], "-"),
-			        "Data Type", [ColDataType],
-			        "Format String", [ColFormatString],
-			        "RelationShip" , [Relationship],
-			        "Dax Exprs dependancy", [@UsedInCalc],
-			        "Sort By", COALESCE([ColSortBy], "(Self)"),
-			        "Summarize By", [ColSummarizeBy],
-			        "Expression", IF(LEN([Expression]) > 0, [Expression], "-"),
-			        "Folder Name", IF(LEN([ColDisplayFolder]) > 0, [ColDisplayFolder], ""),
-			        "Hirrearchy",if([@IsInHierarchy]="Yes","Yes"),
-					"Description", IF(LEN([ColDescription]) > 0,[ColDescription], "-")
-					
-			    )
+				SELECTCOLUMNS(
+					_enriched,
+					"Alert",              [@Emoji] & "  " & [@Status],
+					"KPI Name",           [@_name],
+					"Current Value",      [@_val],
+					"Unit",               [@_unit],
+					"Color",              [@Color],
+					"Blink",              [@Blink],
+					"Threshold Critical", [@_crit],
+					"Threshold Warning",  [@_warn],
+					"Category",           [@_cat]
+				)
 		```
-	
 
-	annotation DAXLIB_PackageId = Ankush.SemanticInfo
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
 
-	annotation DAXLIB_PackageVersion = 1.0.0
 
+	/// -------------------------------------------------------
+	/// BLOC 4 — FILTRES PAR NIVEAU
+	/// -------------------------------------------------------
+
+	/// Retourne uniquement les lignes CRITICAL de la table source.
+	/// Indicateur : 🔴 = clignotement activé dans le visuel.
+	/// Mêmes paramètres que SmartAlert.Table.Scan.
+function 'SmartAlert.KPI.Critical.Display' = ```
+		(
+			source_table           : table,
+			col_kpi_name           : string,
+			col_value              : string,
+			col_threshold_critical : string,
+			col_threshold_warning  : string,
+			col_unit               : string,
+			col_category           : string,
+			col_custom_color       : string
+		) =>
+			VAR _all =
+				SmartAlert.Table.Scan(
+					source_table,
+					col_kpi_name,
+					col_value,
+					col_threshold_critical,
+					col_threshold_warning,
+					col_unit,
+					col_category,
+					col_custom_color
+				)
+			RETURN
+				FILTER(_all, LEFT([Alert], 2) = "🔴")
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// Retourne uniquement les lignes WARNING de la table source.
+	/// Indicateur : 🟡 = affichage statique (pas de clignotement).
+	/// Mêmes paramètres que SmartAlert.Table.Scan.
+function 'SmartAlert.KPI.Warning.Display' = ```
+		(
+			source_table           : table,
+			col_kpi_name           : string,
+			col_value              : string,
+			col_threshold_critical : string,
+			col_threshold_warning  : string,
+			col_unit               : string,
+			col_category           : string,
+			col_custom_color       : string
+		) =>
+			VAR _all =
+				SmartAlert.Table.Scan(
+					source_table,
+					col_kpi_name,
+					col_value,
+					col_threshold_critical,
+					col_threshold_warning,
+					col_unit,
+					col_category,
+					col_custom_color
+				)
+			RETURN
+				FILTER(_all, LEFT([Alert], 2) = "🟡")
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// -------------------------------------------------------
+	/// BLOC 5 — RÉSUMÉ AGRÉGÉ
+	/// -------------------------------------------------------
+
+	/// Retourne un résumé agrégé par niveau d'alerte sur n'importe quelle table.
+	/// Colonnes : Level | Count | Pct (%) | Action Required
+	/// Paramètres : même interface que SmartAlert.Table.Scan
+	///   (col_unit, col_category, col_custom_color peuvent être BLANK)
+function 'SmartAlert.KPI.Summary' = ```
+		(
+			source_table           : table,
+			col_kpi_name           : string,
+			col_value              : string,
+			col_threshold_critical : string,
+			col_threshold_warning  : string
+		) =>
+			VAR _all =
+				SmartAlert.Table.Scan(
+					source_table,
+					col_kpi_name,
+					col_value,
+					col_threshold_critical,
+					col_threshold_warning,
+					BLANK(),
+					BLANK(),
+					BLANK()
+				)
+
+			VAR _critical = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🔴"))
+			VAR _warning  = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🟡"))
+			VAR _normal   = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🟢"))
+			VAR _info     = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "🔵"))
+			VAR _unknown  = COUNTROWS(FILTER(_all, LEFT([Alert], 2) = "⚪"))
+			VAR _total    = COUNTROWS(_all)
+
+			RETURN
+				UNION(
+					ROW("Level","🔴 CRITICAL","Count",_critical,"Pct (%)",FORMAT(DIVIDE(_critical,_total)*100,"0.0")&" %","Action Required","⚡ IMMÉDIAT"),
+					ROW("Level","🟡 WARNING", "Count",_warning, "Pct (%)",FORMAT(DIVIDE(_warning, _total)*100,"0.0")&" %","Action Required","⚠️ Surveiller"),
+					ROW("Level","🟢 NORMAL",  "Count",_normal,  "Pct (%)",FORMAT(DIVIDE(_normal,  _total)*100,"0.0")&" %","Action Required","✅ RAS"),
+					ROW("Level","🔵 INFO",    "Count",_info,    "Pct (%)",FORMAT(DIVIDE(_info,    _total)*100,"0.0")&" %","Action Required","ℹ️ Informatif"),
+					ROW("Level","⚪ UNKNOWN", "Count",_unknown, "Pct (%)",FORMAT(DIVIDE(_unknown, _total)*100,"0.0")&" %","Action Required","❓ Vérifier la source"),
+					ROW("Level","── TOTAL",   "Count",_total,   "Pct (%)","100.0 %",                                      "Action Required","")
+				)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// -------------------------------------------------------
+	/// BLOC 6 — ANALYSE HISTORIQUE
+	/// -------------------------------------------------------
+
+	/// Analyse l'historique d'alertes sur n'importe quelle table temporelle.
+	/// Retourne toutes les occurrences de dépassement (CRITICAL ou WARNING)
+	/// avec l'écart entre la valeur mesurée et le seuil franchi.
+	/// Paramètres :
+	///   source_table            — table historique (ex: ALL(VotreTableHisto))
+	///   col_kpi_name            — nom de colonne identifiant KPI
+	///   col_value               — nom de colonne valeur
+	///   col_threshold_critical  — nom de colonne seuil critique
+	///   col_threshold_warning   — nom de colonne seuil warning
+	///   col_timestamp           — nom de colonne horodatage
+	///   col_unit                — nom de colonne unité (BLANK = ignoré)
+	///   kpi_name_filter         — filtre sur un KPI précis (BLANK = tous les KPI)
+function 'SmartAlert.KPI.History.Analyze' = ```
+		(
+			source_table           : table,
+			col_kpi_name           : string,
+			col_value              : string,
+			col_threshold_critical : string,
+			col_threshold_warning  : string,
+			col_timestamp          : string,
+			col_unit               : string,
+			kpi_name_filter        : string
+		) =>
+			VAR _raw =
+				ADDCOLUMNS(
+					source_table,
+					"@_name",  PATHITEM(col_kpi_name,           1),
+					"@_val",   PATHITEM(col_value,              1),
+					"@_crit",  PATHITEM(col_threshold_critical, 1),
+					"@_warn",  PATHITEM(col_threshold_warning,  1),
+					"@_ts",    PATHITEM(col_timestamp,          1),
+					"@_unit",  IF(NOT ISBLANK(col_unit), PATHITEM(col_unit, 1), "")
+				)
+
+			VAR _filtered =
+				IF(
+					NOT ISBLANK(kpi_name_filter) && LEN(TRIM(kpi_name_filter)) > 0,
+					FILTER(_raw, [@_name] = kpi_name_filter),
+					_raw
+				)
+
+			VAR _enriched =
+				ADDCOLUMNS(
+					_filtered,
+					"@Status",
+						SmartAlert.KPI.Status([@_val], [@_crit], [@_warn])
+				)
+
+			VAR _breaches =
+				FILTER(
+					_enriched,
+					[@Status] = "CRITICAL" || [@Status] = "WARNING"
+				)
+
+			RETURN
+				SELECTCOLUMNS(
+					_breaches,
+					"Timestamp",
+						FORMAT([@_ts], "dd/MM/yyyy HH:mm:ss"),
+					"KPI Name",
+						[@_name],
+					"Status",
+						[@Status],
+					"Value at Breach",
+						[@_val],
+					"Unit",
+						[@_unit],
+					"Threshold Critical",
+						[@_crit],
+					"Threshold Warning",
+						[@_warn],
+					"Exceeded By",
+						VAR _gap_crit = [@_val] - [@_crit]
+						VAR _gap_warn = [@_val] - [@_warn]
+						RETURN
+							IF(
+								[@Status] = "CRITICAL" && NOT ISBLANK([@_crit]),
+								FORMAT(_gap_crit, "0.00") & " " & [@_unit] & " au-dessus du seuil critique",
+								IF(
+									[@Status] = "WARNING" && NOT ISBLANK([@_warn]),
+									FORMAT(_gap_warn, "0.00") & " " & [@_unit] & " au-dessus du seuil warning",
+									"-"
+								)
+							)
+				)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// -------------------------------------------------------
+	/// BLOC 7 — INTROSPECTION DU MODÈLE (INFO.VIEW.*)
+	/// -------------------------------------------------------
+
+	/// Inspecte toutes les mesures du modèle et identifie celles
+	/// potentiellement liées à une logique d'alerte KPI.
+	/// Détection par mots-clés dans le nom : Status | Alert | KPI |
+	///   Level | State | Flag | Threshold | Seuil | Alerte | Indicator
+	/// Utile pour cartographier les KPI existants avant intégration.
+function 'SmartAlert.Model.AlertScan' = ```
+		() =>
+			VAR _keywords =
+				{
+					"status", "alert", "kpi", "level", "state",
+					"flag", "threshold", "seuil", "alerte", "indicator",
+					"critique", "warning", "critical", "normal"
+				}
+
+			VAR _all_measures =
+				SELECTCOLUMNS(
+					FILTER(
+						INFO.VIEW.MEASURES(),
+						NOT(LEFT([Table], 15) = "LocalDateTable_") &&
+						NOT(LEFT([Table], 18) = "DateTableTemplate_")
+					),
+					"Object Type",    IF([State] = "Valid", "Measure", "Measure ❌"),
+					"Table Name",     [Table],
+					"Measure Name",   IF([IsHidden], "👁‍🗨  " & [Name], [Name]),
+					"Expression",     COALESCE([Expression], ""),
+					"Data Type",      [DataType],
+					"Display Folder", COALESCE([DisplayFolder], ""),
+					"Description",    COALESCE([Description], ""),
+					"@NameLower",     LOWER([Name])
+				)
+
+			RETURN
+				SELECTCOLUMNS(
+					FILTER(
+						_all_measures,
+						CONTAINSSTRING([@NameLower], "status")    ||
+						CONTAINSSTRING([@NameLower], "alert")     ||
+						CONTAINSSTRING([@NameLower], "kpi")       ||
+						CONTAINSSTRING([@NameLower], "level")     ||
+						CONTAINSSTRING([@NameLower], "state")     ||
+						CONTAINSSTRING([@NameLower], "flag")      ||
+						CONTAINSSTRING([@NameLower], "threshold") ||
+						CONTAINSSTRING([@NameLower], "seuil")     ||
+						CONTAINSSTRING([@NameLower], "alerte")    ||
+						CONTAINSSTRING([@NameLower], "indicator") ||
+						CONTAINSSTRING([@NameLower], "critique")  ||
+						CONTAINSSTRING([@NameLower], "warning")   ||
+						CONTAINSSTRING([@NameLower], "critical")  ||
+						CONTAINSSTRING([@NameLower], "normal")
+					),
+					"Object Type",    [Object Type],
+					"Table Name",     [Table Name],
+					"Measure Name",   [Measure Name],
+					"Expression",     [Expression],
+					"Data Type",      [Data Type],
+					"Display Folder", [Display Folder],
+					"Description",    [Description]
+				)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// Audit complet des mesures du modèle — cartographie tous les KPI existants.
+	/// Retourne : Table | Mesure | Expression | Type | Dossier | Description
+	/// Indicateurs : 👁‍🗨 = Masquée | ❌ = Invalide
+	/// Exclut les tables système Power BI (LocalDateTable_, DateTableTemplate_).
+function 'SmartAlert.Model.MeasureAudit' = ```
+		() =>
+			SELECTCOLUMNS(
+				FILTER(
+					INFO.VIEW.MEASURES(),
+					NOT(LEFT([Table], 15) = "LocalDateTable_") &&
+					NOT(LEFT([Table], 18) = "DateTableTemplate_")
+				),
+				"Object Type",    IF([State] = "Valid", "Measure", "Measure ❌"),
+				"Table Name",     [Table],
+				"Measure Name",   IF([IsHidden], "👁‍🗨  " & [Name], [Name]),
+				"Expression",     COALESCE([Expression], ""),
+				"Format String",  COALESCE([FormatStringDefinition], "(Default)"),
+				"Data Type",      [DataType],
+				"Display Folder", COALESCE([DisplayFolder], ""),
+				"Description",    COALESCE([Description], "")
+			)
+		```
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// -------------------------------------------------------
+	/// BLOC 8 — CONFIGURATION
+	/// -------------------------------------------------------
+
+	/// Retourne la table de configuration par défaut de la bibliothèque.
+	/// Aucune table du modèle n'est requise — les valeurs sont embarquées.
+	/// Pour surcharger : copiez-collez ce DATATABLE dans une table calculée
+	/// de votre modèle, puis appelez SmartAlert.Config.Get() dessus.
+function 'SmartAlert.Config.Default' = ```
+		() =>
+			DATATABLE(
+				"ConfigKey",   STRING,
+				"ConfigValue", STRING,
+				"Description", STRING,
+				{
+					{"blink_speed_ms",     "800",   "Vitesse de clignotement en ms (alertes CRITICAL uniquement)"},
+					{"circle_size_px",     "40",    "Taille du cercle indicateur en pixels"},
+					{"show_label",         "true",  "Afficher le libellé du KPI sous le cercle"},
+					{"show_value",         "true",  "Afficher la valeur courante sous le cercle"},
+					{"show_unit",          "true",  "Afficher l'unité de mesure"},
+					{"animation_enabled",  "true",  "Activer les animations (clignotement, pulse)"},
+					{"pulse_on_critical",  "true",  "Activer l'effet pulse (anneau expansif) sur CRITICAL"},
+					{"border_radius_pct",  "50",    "Arrondi du cercle (50 = cercle parfait, 0 = carré)"},
+					{"font_size_label",    "12",    "Taille de police libellé KPI (px)"},
+					{"font_size_value",    "14",    "Taille de police valeur courante (px)"},
+					{"opacity_normal",     "1.0",   "Opacité du cercle état NORMAL"},
+					{"opacity_warning",    "0.9",   "Opacité du cercle état WARNING"},
+					{"shadow_critical",    "true",  "Ombre portée colorée sur les alertes CRITICAL"},
+					{"refresh_interval_s", "30",    "Intervalle de rafraîchissement des données (secondes)"},
+					{"color_critical",     "#FF0000","Couleur hexadécimale état CRITICAL"},
+					{"color_warning",      "#FFA500","Couleur hexadécimale état WARNING"},
+					{"color_normal",       "#00C853","Couleur hexadécimale état NORMAL"},
+					{"color_info",         "#2196F3","Couleur hexadécimale état INFO"},
+					{"color_unknown",      "#9E9E9E","Couleur hexadécimale état UNKNOWN"}
+				}
+			)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+	/// Lit une valeur de configuration depuis n'importe quelle table clé/valeur.
+	/// Retourne "NOT FOUND" avec un message explicatif si la clé est absente.
+	/// Paramètres :
+	///   config_table — table clé/valeur du modèle (ex: ALL(MaTableConfig))
+	///   config_key   — clé recherchée (ex: "blink_speed_ms")
+	/// Astuce : passez SmartAlert.Config.Default() comme config_table si vous
+	///          n'avez pas de table de config dans votre modèle.
+function 'SmartAlert.Config.Get' = ```
+		(
+			config_table : table,
+			config_key   : string
+		) =>
+			VAR _cols    = COLUMNSTATISTICSSKIPGAPS(config_table)
+			VAR _key_col = MAXX(
+				FILTER(INFO.VIEW.COLUMNS(), [Table] = MAXX(config_table, "")),
+				[Name]
+			)
+
+			VAR _result =
+				FILTER(
+					SELECTCOLUMNS(
+						config_table,
+						"@K", PATHITEM("ConfigKey",   1),
+						"@V", PATHITEM("ConfigValue", 1),
+						"@D", PATHITEM("Description", 1)
+					),
+					[@K] = config_key
+				)
+
+			RETURN
+				IF(
+					COUNTROWS(_result) = 0,
+					DATATABLE(
+						"ConfigKey",   STRING,
+						"ConfigValue", STRING,
+						"Description", STRING,
+						{
+							{
+								config_key,
+								"NOT FOUND",
+								"Clé introuvable. Appelez SmartAlert.Config.Default() pour voir les clés disponibles."
+							}
+						}
+					),
+					SELECTCOLUMNS(
+						_result,
+						"ConfigKey",   [@K],
+						"ConfigValue", [@V],
+						"Description", [@D]
+					)
+				)
+		```
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+
+
+/// ============================================================
+/// Annotations globales du modèle
+/// ============================================================
+
+annotation DAXLIB_PackageId      = SmartAlert.Info
+annotation DAXLIB_PackageVersion = 2.0.0
+annotation DAXLIB_PackageDescription = "Bibliothèque universelle d'indicateurs d'alerte KPI pour Power BI — cercles colorés et animés, aucune table fixe requise."
